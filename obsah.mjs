@@ -1,5 +1,5 @@
 export const DEFAULT_MODEL = 'google/gemini-4-neon';
-export const MAX_OUTPUT_TOKENS = 24_000;
+export const MAX_OUTPUT_TOKENS = 65_536;
 
 const string = { type: 'string' };
 const list = items => ({ type: 'array', items });
@@ -70,6 +70,32 @@ async function originalPdfPart(pdf) {
   };
 }
 
+function responseError(message, payload, choice) {
+  // Do hlášky přebíráme jen krátké identifikátory a kódy, ne obsah chyby od poskytovatele.
+  const details = [payload?.id, payload?.provider, choice?.native_finish_reason || choice?.finish_reason]
+    .filter(value => typeof value === 'string' && /^[a-z0-9][a-z0-9_. -]{0,79}$/i.test(value));
+  const id = details.length ? ` (${details.join(' · ')})` : '';
+  const cost = Number.isFinite(payload?.usage?.cost) ? ` Cena dle OpenRouteru ${payload.usage.cost.toFixed(4)} USD.` : '';
+  return new Error(message + id + cost);
+}
+
+function providerError(status) {
+  switch (status) {
+    case 400: return 'OpenRouter odmítl parametry požadavku (400).';
+    case 401: return 'OpenRouter klíč nepřijal. Zkontroluj ho ve svém účtu.';
+    case 402: return 'Na OpenRouteru došel kredit nebo limit tohoto klíče.';
+    case 403: return 'OpenRouter nebo poskytovatel zamítl přístup k modelu (403).';
+    case 404: return 'OpenRouter nenašel dostupného poskytovatele pro tento model a vstup (404).';
+    case 408:
+    case 504: return 'Poskytovatel modelu překročil časový limit.';
+    case 429: return 'OpenRouter nebo poskytovatel právě omezuje počet požadavků. Zkus to později.';
+    case 502:
+    case 503: return `Poskytovatel modelu je dočasně nedostupný nebo vrátil chybu (${status}).`;
+    default: return Number.isInteger(status) && status >= 400 && status < 600
+      ? `OpenRouter API odpovědělo chybou (${status}).` : 'OpenRouter oznámil chybu při generování.';
+  }
+}
+
 export async function requestStudy({ source, publication, methodology, model, apiKey, fetcher = fetch }) {
   const text = JSON.stringify({ registeredType: publication.type, parts: source.parts });
   const content = source.pdf ? [{ type: 'text', text }, await originalPdfPart(source.pdf)] : text;
@@ -78,7 +104,7 @@ export async function requestStudy({ source, publication, methodology, model, ap
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
     credentials: 'omit',
     redirect: 'error',
-    signal: AbortSignal.timeout(300_000),
+    signal: AbortSignal.timeout(600_000),
     body: JSON.stringify({
       model,
       reasoning: { effort: 'high', exclude: true },
@@ -95,20 +121,41 @@ export async function requestStudy({ source, publication, methodology, model, ap
       },
     }),
   });
-  if (!response.ok) {
-    if (response.status === 401 || response.status === 403) throw new Error('OpenRouter klíč nepřijal. Zkontroluj ho ve svém účtu.');
-    if (response.status === 402) throw new Error('Na OpenRouteru došel kredit nebo limit tohoto klíče.');
-    if (response.status === 429) throw new Error('OpenRouter právě omezuje počet požadavků. Zkus to později.');
-    throw new Error(`OpenRouter API odpovědělo kódem ${response.status}.`);
+  let payload;
+  try {
+    payload = await response.json();
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    if (response.ok) throw new Error('OpenRouter poslal nečitelnou odpověď.');
   }
 
-  const payload = await response.json();
-  const choice = payload.choices?.[0];
-  if (choice?.message?.refusal) throw new Error('Model zpracování tohoto textu odmítl.');
-  if (choice?.finish_reason !== 'stop') throw new Error('Model odpověď nedokončil. HTML se nevytvořilo.');
+  const choice = payload?.choices?.[0];
+  const apiError = payload?.error || choice?.error;
+  const finish = choice?.finish_reason;
+  if (choice?.message?.refusal || finish === 'content_filter' || apiError?.metadata?.error_type === 'refusal') {
+    throw responseError('Model zpracování tohoto textu odmítl.', payload, choice);
+  }
+  if (!response.ok || apiError || finish === 'error') {
+    const status = Number(apiError?.code) || response.status;
+    throw responseError(providerError(status), payload, choice);
+  }
+  if (finish === 'length' || choice?.native_finish_reason === 'MAX_TOKENS') {
+    throw responseError('Model vyčerpal limit výstupu. Odpověď může být uříznutá a HTML z ní nelze sestavit.', payload, choice);
+  }
+  if (finish !== 'stop') {
+    throw responseError('OpenRouter neposlal potvrzení, že model odpověď dokončil.', payload, choice);
+  }
   const json = choice.message?.content;
-  if (!json) throw new Error('Z API nepřišel obsah studie.');
-  return { study: JSON.parse(json), usage: payload.usage };
+  if (typeof json !== 'string' || !json.trim()) {
+    throw responseError('Model odpověď ukončil bez shrnutí.', payload, choice);
+  }
+  let study;
+  try {
+    study = JSON.parse(json);
+  } catch {
+    throw responseError('Model poslal shrnutí v nečitelném formátu.', payload, choice);
+  }
+  return { study, usage: payload.usage };
 }
 
 const compact = text => text.normalize('NFC').replace(/\s+/gu, ' ').trim();

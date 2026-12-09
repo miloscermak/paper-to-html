@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { DEFAULT_MODEL, requestStudy, verifyStudy } from '../obsah.mjs';
+import { DEFAULT_MODEL, MAX_OUTPUT_TOKENS, requestStudy, verifyStudy } from '../obsah.mjs';
 import { summarize } from '../sumarizuj.mjs';
 import { renderPage } from '../stranka.mjs';
 import { loadSource } from '../zdroj.mjs';
@@ -186,6 +186,8 @@ test('Neon a Sol dostanou stejné zadání i všechny původní bajty PDF', asyn
   assert.equal(neon, 'google/gemini-4-neon');
   assert.equal(sol, 'openai/gpt-6.2-sol');
   assert.deepEqual(defaultRequest, comparisonRequest);
+  assert.equal(defaultRequest.max_tokens, 65_536);
+  assert.equal(defaultRequest.max_tokens, MAX_OUTPUT_TOKENS);
   assert.deepEqual(defaultRequest.plugins, [{ id: 'file-parser', pdf: { engine: 'native' } }]);
   assert.match(defaultRequest.messages[0].content, /Při čtení tabulek se řiď originálem/);
   const [text, pdf] = defaultRequest.messages[1].content;
@@ -194,6 +196,39 @@ test('Neon a Sol dostanou stejné zadání i všechny původní bajty PDF', asyn
     type: 'file',
     file: { filename: 'studie.pdf', file_data: 'data:application/pdf;base64,' + bytes.toString('base64') },
   });
+});
+
+test('rozliší vyčerpaný rozpočet od chyby poskytovatele uvnitř odpovědi HTTP 200', async () => {
+  const cases = [
+    {
+      payload: {
+        id: 'gen-PDF-limit', provider: 'Google',
+        choices: [{ finish_reason: 'length', native_finish_reason: 'MAX_TOKENS', message: { content: '{"lead":' } }],
+        usage: { cost: 0.21 },
+      },
+      message: /vyčerpal limit výstupu.*gen-PDF-limit.*Google.*MAX_TOKENS.*0\.2100 USD/,
+    },
+    {
+      payload: { id: 'gen-PDF-provider', error: { code: 502, message: 'Obsah poskytovatele se nezobrazuje.' } },
+      message: /Poskytovatel modelu.*502.*gen-PDF-provider/,
+    },
+    {
+      payload: { choices: [{ finish_reason: 'stop', message: { content: '{' } }] },
+      message: /nečitelném formátu/,
+    },
+  ];
+  for (const { payload, message } of cases) {
+    let calls = 0;
+    await assert.rejects(requestStudy({
+      source: { parts }, publication: { type: '' }, methodology: 'Metodika', model: DEFAULT_MODEL, apiKey: 'test-key',
+      fetcher: async () => { calls++; return Response.json(payload); },
+    }), error => {
+      assert.match(error.message, message);
+      assert.doesNotMatch(error.message, /Obsah poskytovatele/);
+      return true;
+    });
+    assert.equal(calls, 1);
+  }
 });
 
 test('stažený článek se neposílá modelu', async () => {
