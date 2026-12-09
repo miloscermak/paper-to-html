@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f7f5ef">
+  <title>Vědci zjistili · Převod studie do HTML</title>
+  <link rel="stylesheet" href="./editor.css">
+  <script type="module" src="./editor.js"></script>
+</head>
+<body>
+  <div class="masthead"><div class="shell"><span>Vědci zjistili</span><span>paper-to-html</span></div></div>
+  <main class="shell">
+    <div class="workspace">
+      <header class="intro">
+        <h1>Co říká studie?</h1>
+        <p>Z vědecké práce vznikne česká stránka s rozbalovacími citacemi, přehledem metod a limity. Hotové HTML si stáhneš a otevřeš i offline.</p>
+      </header>
+
+      <form id="study-form" class="editor" autocomplete="off">
+        <fieldset class="sources">
+          <legend>Zdroj studie</legend>
+          <div class="choices">
+            <label><input type="radio" name="source" value="file" checked> Soubor</label>
+            <label><input type="radio" name="source" value="link"> Odkaz nebo DOI</label>
+            <label><input type="radio" name="source" value="text"> Vložit text</label>
+          </div>
+        </fieldset>
+        <div data-source="file" class="field">
+          <label for="paper-file">Studie v PDF, TXT nebo Markdownu</label>
+          <input id="paper-file" type="file" accept=".pdf,.txt,.md" aria-describedby="file-help" required>
+          <small id="file-help">Do 25 MB. PDF potřebuje textovou vrstvu.</small>
+        </div>
+        <div data-source="link" class="field" hidden>
+          <label for="paper-link">Veřejný odkaz nebo DOI</label>
+          <input id="paper-link" type="text" placeholder="https://…" autocapitalize="off" spellcheck="false" aria-describedby="link-help" disabled>
+          <small id="link-help">Když vydavatel nepovoluje načtení stránky z prohlížeče, stáhni PDF a vlož ho jako soubor.</small>
+        </div>
+        <div data-source="text" class="field" hidden>
+          <label for="paper-text">Plný text studie</label>
+          <textarea id="paper-text" rows="8" placeholder="Vlož celý text včetně metodiky a výsledků." disabled></textarea>
+        </div>
+        <div class="field key-field">
+          <label for="api-key">Klíč k OpenRouteru</label>
+          <input id="api-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-or-…" aria-describedby="key-help" required>
+          <small id="key-help">Tahle stránka klíč neukládá. Prohlížeč ho při zpracování pošle přímo OpenRouteru. <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">Získat klíč</a></small>
+        </div>
+        <details class="settings">
+          <summary>DOI a model</summary>
+          <div class="field">
+            <label for="paper-doi">DOI pro kontrolu publikace</label>
+            <input id="paper-doi" type="text" placeholder="Například 10.…" autocapitalize="off" spellcheck="false">
+            <small>Doplň ho, pokud ho nástroj ze zdroje nevyčte.</small>
+          </div>
+          <div class="field">
+            <label for="model">Model na OpenRouteru</label>
+            <select id="model">
+              <option value="openai/gpt-6.1-terra">GPT‑6.1 Terra</option>
+              <option value="openai/gpt-6.2-sol">GPT‑6.2 Sol</option>
+            </select>
+          </div>
+        </details>
+        <button id="submit-study" class="primary" disabled>Vytvořit HTML</button>
+        <noscript><p>Stránka potřebuje JavaScript k načtení studie a volání OpenRouteru.</p></noscript>
+        <p id="status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+    <section id="result" class="result" aria-labelledby="result-title" hidden>
+      <div class="result-head">
+        <div><h2 id="result-title" tabindex="-1">Shrnutí je hotové</h2><p id="result-meta"></p></div>
+        <a id="download" class="primary">Stáhnout HTML</a>
+      </div>
+      <iframe id="preview" title="Náhled shrnutí studie" sandbox="allow-scripts allow-popups" referrerpolicy="no-referrer"></iframe>
+    </section>
+  </main>
+</body>
+</html>

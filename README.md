@@ -1,42 +1,45 @@
-# Vědci zjistili
+# Vědci zjistili · paper-to-html
 
-Z plného textu vědecké práce vznikne jedno klikací HTML. Na stránce je české shrnutí, metodika, doklady ke zjištěním a limity. Když jsou ve zdroji srovnatelná data, přibudou grafy s hodnotami a citacemi. Hotový soubor otevřeš v prohlížeči i bez internetu.
+Z vědecké studie vznikne české klikací HTML. Shrnutí obsahuje metodiku, zjištění s doslovnými citacemi, limity a grafy tam, kde má studie srovnatelná data. Výsledný soubor funguje i bez internetu.
 
-## První spuštění
+## Web na Netlify
 
-Potřebuješ Node.js 22 nebo novější a klíč k OpenAI API. Pro PDF používá nástroj příkaz `pdftotext` z Poppleru. Stránky vydavatelů čte přes Python 3. Na počítači s Homebrew případně doplníš chybějící příkaz pomocí `brew install poppler` nebo `brew install python`.
+V Netlify zvol **Add new project → Import a Git repository** a vyber [miloscermak/paper-to-html](https://github.com/miloscermak/paper-to-html). Konfigurace z `netlify.toml` spustí `npm run build` a nasadí složku `_site`. Web nepotřebuje backend ani proměnné prostředí s klíči.
 
-V terminálu otevři složku nástroje, zkopíruj vzor nastavení a otevři kopii v TextEditu.
+Uživatel vloží PDF, soubor TXT nebo Markdown, plný text či veřejný odkaz. Pak zadá vlastní [klíč k OpenRouteru](https://openrouter.ai/keys). Web ho drží v otevřené stránce a používá jen jako autorizaci přímého požadavku na OpenRouter. Neukládá ho do souborů, cookies ani úložiště prohlížeče. PDF se čte v prohlížeči. OpenRouter dostává vytažený text a používá kredit zadaného klíče.
+
+Výchozí model je [GPT‑6.1 Terra](https://openrouter.ai/openai/gpt-6.1-terra). Pro složitější práci je v nabídce GPT‑6.2 Sol. Po zpracování se zobrazí skutečná cena, pokud ji OpenRouter vrátí.
+
+Některé weby vydavatelů nepovolují přímé načtení z jiné stránky. Pak stáhni PDF a vlož ho jako soubor. Skeny potřebují předem doplnit textovou vrstvu. Grafy a tabulky uložené výhradně jako obrázky potřebují textový přepis.
+
+## Místní náhled
+
+S Node.js 22.13 nebo novějším spusť:
 
 ```sh
-cd ~/ai/gender-workshop/paper-to-html
-cp .env.example .env
-open -e .env
+npm ci
+npm run build
+python3 -m http.server 8888 --bind 127.0.0.1 --directory _site
 ```
 
-Za `OPENAI_API_KEY=` vlož svůj klíč a soubor ulož. Klíč se načte při spuštění a je vynechán z Gitu. [Klíče k OpenAI API](https://platform.openai.com/api-keys)
+Web pak otevři na [localhostu](http://127.0.0.1:8888). Místní HTTP server slouží jen k podání sestavených souborů.
 
-## Zpracování studie
+## Terminál
+
+Pro příkazovou řádku potřebuješ u PDF navíc `pdftotext` z Poppleru a pro HTML veřejných stránek Python 3. Na macOS lze Poppler doinstalovat pomocí `brew install poppler`.
+
+Zkopíruj `.env.example` do `.env` a doplň `OPENROUTER_API_KEY`. Potom spusť:
 
 ```sh
 node sumarizuj.mjs "/cesta/ke/studii.pdf"
 ```
 
-Místo PDF můžeš zadat soubor s plným textem (`.txt`, `.md`), DOI nebo adresu veřejné stránky či PDF. Cestu k PDF vložíš do terminálu i přetažením souboru z Finderu. Na konci se vypíše cesta k hotovému HTML ve složce `vystupy`.
+Přepínač `--doi` doplní DOI a `--model` změní model. Výstup je ve složce `vystupy`. Přehled voleb ukáže `node sumarizuj.mjs --help`.
 
-Přepínač `--doi` umožňuje doplnit DOI, pokud ho nástroj ze souboru nenašel. Přepínač `--vystup` určuje cestu k výstupnímu souboru. Přehled voleb ukáže `node sumarizuj.mjs --help`.
+## Jak se ověřují zdroje
 
-## Co se při zpracování děje
+Pokud má práce DOI, nástroj hledá publikační záznam v Crossrefu nebo DataCite. U evidovaného stažení se zastaví. Na evidovanou opravu odkáže. Když najde vydanou verzi preprintu, zkusí zpracovat její plný text.
 
-- Nástroj načte text a dostupné tabulky v něm. Při paywallu nebo samotném abstraktu si vyžádá plný text. U naskenovaného PDF je potřeba nejprve doplnit textovou vrstvu pomocí OCR. Výsledky, které jsou jen uvnitř obrázků, potřebují textový přepis.
-- Pokud má práce DOI, nástroj hledá publikační záznam v Crossrefu a podle dostupnosti v DataCite. U evidovaného stažení se zastaví. Na evidovanou opravu odkáže. Pokud najde pro preprint vydanou verzi, zkusí použít její plný text. Výsledek kontroly registru je uvedený v HTML.
-- OpenAI API dostane text studie a kopii metodiky paper-to-html z AI-knihovny. Vrátí strukturovaná data. Program dohledá doslovné citace v textu a zkontroluje výskyt čísel v příslušných citacích. Položky bez dokladu vynechá. Pokud chybí doklad u úvodu, metody nebo všech hlavních zjištění, HTML nevznikne.
-- Automatická kontrola ověřuje výskyt citací a hodnot. Význam tvrzení, překlady a interpretaci tabulek je před zveřejněním potřeba posoudit redakčně proti originálu.
+Nástroj používá [metodiku paper-to-html](metodika.md) z AI-knihovny. Citace vyhledává v textu a kontroluje v nich výskyt čísel spojených s tvrzením. Když chybí plný text nebo doklady k hlavním částem, HTML nevznikne. Význam tvrzení, překlady a interpretaci tabulek je před zveřejněním potřeba posoudit přímo proti studii.
 
-## Model a cena
-
-Výchozí `gpt-6.1-terra` zvládá dlouhý text a strukturovaný výstup. Používá se jedno volání API na studii. Při sazbě 1 USD za milion vstupních a 5 USD za milion výstupních tokenů stojí příklad s 20 000 vstupními a 8 000 výstupními tokeny asi **0,06 USD**. Terminál po doběhnutí ukáže tokeny a odhad pro výchozí model. [Model GPT‑6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra)
-
-U složité statistiky lze zkusit `--model gpt-6.2-sol`. Pro trvalou změnu stačí nastavit `PAPER_MODEL` v `.env`.
-
-Testy běží pomocí `node --test`. Používají simulovanou odpověď API a nepotřebují klíč ani kredit.
+`npm test` spouští testy se simulovaným OpenRouterem bez klíče a kreditu.

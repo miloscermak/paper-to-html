@@ -1,4 +1,4 @@
-export const DEFAULT_MODEL = 'gpt-6.1-terra';
+export const DEFAULT_MODEL = 'openai/gpt-6.1-terra';
 export const MAX_OUTPUT_TOKENS = 12_000;
 
 const string = { type: 'string' };
@@ -56,33 +56,39 @@ Maximálně tři perspektivy využití a tři otázky. Pokud se pro konkrétní 
 `;
 
 export async function requestStudy({ source, publication, methodology, model, apiKey, fetcher = fetch }) {
-  const response = await fetcher('https://api.openai.com/v1/responses', {
+  const response = await fetcher('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+    credentials: 'omit',
+    redirect: 'error',
     signal: AbortSignal.timeout(300_000),
     body: JSON.stringify({
       model,
-      store: false,
-      reasoning: { effort: 'low' },
-      max_output_tokens: MAX_OUTPUT_TOKENS,
-      instructions: methodology + '\n' + formatInstructions,
-      input: JSON.stringify({ registeredType: publication.type, parts: source.parts }),
-      text: { format: { type: 'json_schema', name: 'study_summary', strict: true, schema: studySchema } },
+      reasoning: { effort: 'low', exclude: true },
+      max_tokens: MAX_OUTPUT_TOKENS,
+      provider: { require_parameters: true },
+      messages: [
+        { role: 'system', content: methodology + '\n' + formatInstructions },
+        { role: 'user', content: JSON.stringify({ registeredType: publication.type, parts: source.parts }) },
+      ],
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name: 'study_summary', strict: true, schema: studySchema },
+      },
     }),
   });
   if (!response.ok) {
-    if (response.status === 401) throw new Error('OpenAI nepřijalo klíč. Zkontroluj OPENAI_API_KEY v souboru .env.');
-    if (response.status === 429) throw new Error('OpenAI odmítlo požadavek kvůli limitu účtu nebo kreditu.');
-    const problem = (await response.json().catch(() => null))?.error;
-    const code = typeof problem?.code === 'string' && /^[a-z0-9_]+$/.test(problem.code) ? ` (${problem.code})` : '';
-    throw new Error(`OpenAI API odpovědělo kódem ${response.status}${code}.`);
+    if (response.status === 401 || response.status === 403) throw new Error('OpenRouter klíč nepřijal. Zkontroluj ho ve svém účtu.');
+    if (response.status === 402) throw new Error('Na OpenRouteru došel kredit nebo limit tohoto klíče.');
+    if (response.status === 429) throw new Error('OpenRouter právě omezuje počet požadavků. Zkus to později.');
+    throw new Error(`OpenRouter API odpovědělo kódem ${response.status}.`);
   }
 
   const payload = await response.json();
-  if (payload.status !== 'completed') throw new Error('Model odpověď nedokončil. HTML se nevytvořilo.');
-  const messages = (payload.output || []).filter(item => item.type === 'message').flatMap(item => item.content);
-  if (messages.some(item => item.type === 'refusal')) throw new Error('Model zpracování tohoto textu odmítl.');
-  const json = messages.filter(item => item.type === 'output_text').map(item => item.text).join('');
+  const choice = payload.choices?.[0];
+  if (choice?.message?.refusal) throw new Error('Model zpracování tohoto textu odmítl.');
+  if (choice?.finish_reason !== 'stop') throw new Error('Model odpověď nedokončil. HTML se nevytvořilo.');
+  const json = choice.message?.content;
   if (!json) throw new Error('Z API nepřišel obsah studie.');
   return { study: JSON.parse(json), usage: payload.usage };
 }

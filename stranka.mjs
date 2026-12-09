@@ -1,10 +1,4 @@
-import { readFile } from 'node:fs/promises';
-import { doiUrl, publicUrl } from './zdroj.mjs';
-
-const [css, script] = await Promise.all([
-  readFile(new URL('./vzhled.css', import.meta.url), 'utf8'),
-  readFile(new URL('./interakce.js', import.meta.url), 'utf8'),
-]);
+import { doiUrl, publicUrl } from './publikace.mjs';
 
 function escape(text) {
   return String(text ?? '').replace(/[&<>"']/g, char => ({
@@ -62,7 +56,7 @@ function kpis(charts) {
     <span class="kpi-label">${prose(item.label)}</span></a>`).join('')}</div>`;
 }
 
-export function renderPage(study, source, publication) {
+export function renderPage(study, source, publication, { css, script }) {
   const url = publicUrl(source.doi ? doiUrl(source.doi) : source.url);
   const sourceTitle = url ? `<a href="${escape(url)}">${prose(study.originalTitle)}</a>` : prose(study.originalTitle);
   const authors = study.authors.join(', ');

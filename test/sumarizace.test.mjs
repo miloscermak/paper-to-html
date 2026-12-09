@@ -57,8 +57,8 @@ function example() {
 
 const parts = [{ id: 1, label: 'Plný text', text: sourceText }];
 const response = study => Response.json({
-  status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(study) }] }],
-  usage: { input_tokens: 1000, output_tokens: 500 },
+  choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(study) } }],
+  usage: { prompt_tokens: 1000, completion_tokens: 500, cost: 0.0035 },
 });
 
 test('doložené hodnoty projdou, číslo z jiné pasáže a neexistující citace odpadnou', () => {
@@ -96,13 +96,15 @@ test('stáhne veřejný text, ověří registr a sestaví offline HTML po jednom
       calls.push(url);
       if (url === paperUrl) return new Response(sourceText, { headers: { 'content-type': 'text/plain' } });
       if (url.startsWith('https://api.crossref.org/works/')) return Response.json({ message: { type: 'journal-article' } });
-      assert.equal(url, 'https://api.openai.com/v1/responses');
+      assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions');
       const body = JSON.parse(options.body);
       assert.equal(body.model, DEFAULT_MODEL);
-      assert.equal(body.store, false);
-      assert.equal(body.text.format.strict, true);
-      assert.ok(body.instructions.includes('Paper-to-html'));
-      assert.equal(JSON.parse(body.input).parts[0].text, sourceText.trim());
+      assert.equal(body.provider.require_parameters, true);
+      assert.equal(body.response_format.json_schema.strict, true);
+      assert.ok(body.messages[0].content.includes('Paper-to-html'));
+      assert.equal(JSON.parse(body.messages[1].content).parts[0].text, sourceText.trim());
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.redirect, 'error');
       return response(study);
     },
   });
@@ -145,8 +147,8 @@ test('namísto dřívějšího preprintu použije plný text vydané verze', asy
         type: 'posted-content', relation: { 'is-preprint-of': [{ 'id-type': 'doi', id: '10.5555/published' }] },
       } });
       if (url.endsWith('%2Fpublished')) return Response.json({ message: { type: 'journal-article' } });
-      assert.equal(url, 'https://api.openai.com/v1/responses');
-      const parts = JSON.parse(JSON.parse(options.body).input).parts;
+      assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions');
+      const parts = JSON.parse(JSON.parse(options.body).messages[1].content).parts;
       assert.match(parts[0].text, /10\.5555\/published/);
       return response(example());
     },
