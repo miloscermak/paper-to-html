@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { DEFAULT_MODEL, verifyStudy } from '../obsah.mjs';
+import { summarize } from '../sumarizuj.mjs';
+import { loadSource } from '../zdroj.mjs';
+
+const title = 'Reading With a View';
+const abstract = 'The sample contained 999 readers on a previously reported occasion.';
+const recruitment = 'The researchers invited 40 volunteers through the local library.';
+const result = 'At home, 28 readers preferred the window seat.';
+const secondResult = 'In the library, 18 readers preferred the window seat.';
+const sourceText = `${title}\nAlex Reed\nDOI: 10.5555/demo
+Abstract
+${abstract}
+Methods
+${recruitment}
+Results
+${result} ${secondResult}
+Discussion
+${'The researchers discuss how lighting and furniture influence reading. '.repeat(16)}`;
+
+function example() {
+  const citation = excerpt => ({ part: 1, locator: '', excerpt, translation: '' });
+  const claim = (title, text, excerpt) => ({ title, text, citations: [citation(excerpt)] });
+  const point = (label, value, excerpt) => ({ label, value, citations: [citation(excerpt)] });
+  return {
+    sourceStatus: 'full_text', originalTitle: title, authors: ['Alex Reed'], institutions: [],
+    publication: '', date: '', publicationKind: 'stav recenze neověřen',
+    headline: 'Kde se lépe čte',
+    lead: claim('', 'Doma dalo přednost oknu 28 čtenářů.', result),
+    terms: [{ title: 'Vzorek', text: 'Lidé, které výzkumníci zapojili.' }],
+    background: [claim('Předtím', 'Pokus probíhal v knihovně.', recruitment)],
+    method: [claim('Výběr lidí', 'Knihovna oslovila 40 lidí.', recruitment),
+      claim('Odpovědi', 'Čtenáři popisovali, kde sedí.', result)],
+    methodDetail: [],
+    charts: [
+      { title: 'Obliba místa u okna', unit: 'čtenářů', note: '', points: [
+        point('Doma', '28', result), point('V knihovně', '18', secondResult),
+      ] },
+      { title: 'Druhé zobrazení', unit: 'čtenářů', note: '', points: [
+        point('Doma', '28', result), point('V knihovně', '18', secondResult),
+      ] },
+    ],
+    findings: [claim('Doma', 'Okno vybralo 28 lidí.', result),
+      claim('V knihovně', 'Okno vybralo 18 lidí.', secondResult)],
+    authorLimits: [],
+    outsideLimits: [{ title: 'Místní výběr', text: 'Výsledek může ovlivnit výběr z jedné knihovny.',
+      weight: 'střední', citations: [] }],
+    editorial: 'Kam si sednout je občas zajímavější otázka než co číst.',
+    impacts: [{ title: 'Pro knihovnu', text: 'Zkoumat světlo.' }, { title: 'Pro čtenáře', text: 'Všímat si prostředí.' }],
+    questions: [{ title: 'Co bychom zkoumali dál?', text: 'Jak se mění volba místa podle denní doby?' }],
+  };
+}
+
+const parts = [{ id: 1, label: 'Plný text', text: sourceText }];
+const response = study => Response.json({
+  status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(study) }] }],
+  usage: { input_tokens: 1000, output_tokens: 500 },
+});
+
+test('doložené hodnoty projdou, číslo z jiné pasáže a neexistující citace odpadnou', () => {
+  const study = example();
+  study.findings[1].text = 'Okno vybralo 28 lidí.';
+  study.charts[0].points[1].value = '17';
+  study.background[0].citations[0].excerpt = 'This quotation does not exist in the paper.';
+  const verified = verifyStudy(study, { parts });
+  assert.equal(verified.findings.length, 1);
+  assert.equal(verified.charts.length, 1);
+  assert.equal(verified.charts[0].points[1].value, 18);
+  assert.equal(verified.background.length, 0);
+});
+
+test('abstrakt a vymyšlené procento nestačí jako důkaz úvodu', () => {
+  const study = example();
+  study.lead.text = 'Pokus se týkal 999 čtenářů.';
+  study.lead.citations[0].excerpt = abstract;
+  assert.throws(() => verifyStudy(study, { parts }), /ověřitelný doklad/);
+  study.lead.text = 'Doma dalo přednost oknu 28 procent čtenářů.';
+  study.lead.citations[0].excerpt = result;
+  assert.throws(() => verifyStudy(study, { parts }), /ověřitelný doklad/);
+  study.sourceStatus = 'incomplete';
+  assert.throws(() => verifyStudy(study, { parts }), /celý text/);
+});
+
+test('stáhne veřejný text, ověří registr a sestaví offline HTML po jednom volání modelu', async () => {
+  const calls = [];
+  const study = example();
+  study.headline += ' <em>test</em>';
+  const paperUrl = 'https://example.test/paper';
+  const outcome = await summarize(paperUrl, {
+    model: DEFAULT_MODEL, apiKey: 'test-key', log: () => {},
+    fetcher: async (url, options) => {
+      calls.push(url);
+      if (url === paperUrl) return new Response(sourceText, { headers: { 'content-type': 'text/plain' } });
+      if (url.startsWith('https://api.crossref.org/works/')) return Response.json({ message: { type: 'journal-article' } });
+      assert.equal(url, 'https://api.openai.com/v1/responses');
+      const body = JSON.parse(options.body);
+      assert.equal(body.model, DEFAULT_MODEL);
+      assert.equal(body.store, false);
+      assert.equal(body.text.format.strict, true);
+      assert.ok(body.instructions.includes('Paper-to-html'));
+      assert.equal(JSON.parse(body.input).parts[0].text, sourceText.trim());
+      return response(study);
+    },
+  });
+  assert.equal(calls.length, 3);
+  assert.match(outcome.html, /Kde se lépe čte &lt;em&gt;test&lt;\/em&gt;/);
+  assert.doesNotMatch(outcome.html, /(?:src\s*=\s*["']?|@import\s*|url\(\s*["']?)https?:\/\//i);
+  assert.match(outcome.html, /href="#graf-2"/);
+  assert.match(outcome.html, /Crossref/);
+  if (process.env.PAPER_TEST_HTML) await writeFile(process.env.PAPER_TEST_HTML, outcome.html);
+});
+
+test('stažený článek se neposílá modelu', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'studie-test-'));
+  try {
+    const file = join(dir, 'studie.txt');
+    await writeFile(file, sourceText);
+    await assert.rejects(summarize(file, {
+      model: DEFAULT_MODEL, apiKey: 'test-key', log: () => {},
+      fetcher: async url => {
+        assert.ok(url.startsWith('https://api.crossref.org/works/'));
+        return Response.json({ message: { 'updated-by': [{ type: 'retraction', DOI: '10.5555/notice' }] } });
+      },
+    }), /stažení studie/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('namísto dřívějšího preprintu použije plný text vydané verze', async () => {
+  const preprint = 'https://example.test/preprint';
+  const published = 'https://doi.org/10.5555/published';
+  const outcome = await summarize(preprint, {
+    model: DEFAULT_MODEL, apiKey: 'test-key', log: () => {},
+    fetcher: async (url, options) => {
+      if (url === preprint || url === published) {
+        const text = url === published ? sourceText.replace('10.5555/demo', '10.5555/published') : sourceText;
+        return new Response(text, { headers: { 'content-type': 'text/plain' } });
+      }
+      if (url.endsWith('%2Fdemo')) return Response.json({ message: {
+        type: 'posted-content', relation: { 'is-preprint-of': [{ 'id-type': 'doi', id: '10.5555/published' }] },
+      } });
+      if (url.endsWith('%2Fpublished')) return Response.json({ message: { type: 'journal-article' } });
+      assert.equal(url, 'https://api.openai.com/v1/responses');
+      const parts = JSON.parse(JSON.parse(options.body).input).parts;
+      assert.match(parts[0].text, /10\.5555\/published/);
+      return response(example());
+    },
+  });
+  assert.match(outcome.html, /Zpracována vydaná verze/);
+  assert.match(outcome.html, /href="https:\/\/doi.org\/10\.5555\/published"/);
+});
+
+test('z HTML vydavatele čte článek a přeskočí skrytý text', async () => {
+  const webpage = `<meta name="citation_doi" content="10.5555/demo"><main><article>
+    <h1>${title}</h1><h2>Results</h2><p>${result}</p><div hidden>SECRET</div><script>SECRET</script>
+    <p>${'A report from the research team. '.repeat(40)}</p></article></main>`;
+  const source = await loadSource('https://example.test/article', async () =>
+    new Response(webpage, { headers: { 'content-type': 'text/html' } }));
+  assert.equal(source.doi, '10.5555/demo');
+  assert.match(source.parts[1].text, /At home, 28 readers/);
+  assert.doesNotMatch(source.parts[1].text, /SECRET/);
+});
