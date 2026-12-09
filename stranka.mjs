@@ -80,9 +80,10 @@ export function renderPage(study, source, publication, { css, script }) {
   const underHood = study.methodDetail.length
     ? `<details><summary>Pod kapotou</summary>${study.methodDetail.map(item =>
       `<div><h3>${prose(item.title)}</h3>${card(item)}</div>`).join('')}</details>` : '';
-  section('metodika', 'Jak studie vznikla', tabs('krok', 'Kroky studie', study.method, card) + underHood);
+  const methods = study.method.length ? tabs('krok', 'Kroky studie', study.method, card) : '';
+  section('metodika', 'Jak studie vznikla', methods + underHood);
   if (study.charts.length) section('data', 'Data', tabs('graf', 'Grafy', study.charts, graph));
-  section('zjisteni', 'Klíčová zjištění', tabs('zjisteni', 'Zjištění', study.findings, card));
+  if (study.findings.length) section('zjisteni', 'Klíčová zjištění', tabs('zjisteni', 'Zjištění', study.findings, card));
   const limits = [
     { title: 'Přiznávají autoři', items: study.authorLimits },
     { title: 'Kontext zvenku', items: study.outsideLimits },
@@ -110,8 +111,8 @@ ${sections.map(({ id, title }) => `<a href="#${id}">${title}</a>`).join(' ')}
 <main class="wrap">
 <header>
 <h1>${prose(study.headline)}</h1>
-<p class="lead">${prose(study.lead.text)}</p>
-${citations(study.lead.citations)}
+${study.missingSections.length ? `<p class="status"><strong>Částečné shrnutí.</strong> Chybí doklady pro části ${prose(study.missingSections.join(', '))}.</p>` : ''}
+${study.lead ? `<p class="lead">${prose(study.lead.text)}</p>${citations(study.lead.citations)}` : ''}
 <div class="source">
 <p class="meta">${prose(kind)}</p>
 ${sourceTitle ? `<p>${sourceTitle}</p>` : ''}

@@ -40,6 +40,6 @@ Přepínač `--doi` doplní DOI a `--model` změní model. Výstup je ve složce
 
 Pokud má práce DOI, nástroj hledá publikační záznam v Crossrefu nebo DataCite. U evidovaného stažení se zastaví. Na evidovanou opravu odkáže. Když najde vydanou verzi preprintu, zkusí zpracovat její plný text.
 
-Nástroj používá [metodiku paper-to-html](metodika.md) z AI-knihovny. Citace vyhledává v textu a kontroluje v nich výskyt čísel spojených s tvrzením. Když chybí plný text nebo doklady k hlavním částem, HTML nevznikne. Význam tvrzení, překlady a interpretaci tabulek je před zveřejněním potřeba posoudit přímo proti studii.
+Nástroj používá [metodiku paper-to-html](metodika.md) z AI-knihovny. Citace vyhledává v textu a kontroluje v nich výskyt čísel spojených s tvrzením. Když některá hlavní část nemá ověřitelný doklad, HTML označí shrnutí jako částečné. Ke zpracování je potřeba plný text a alespoň jeden zdrojově doložený hlavní blok. Význam tvrzení, překlady a interpretaci tabulek je před zveřejněním potřeba posoudit přímo proti studii.
 
 `npm test` spouští testy se simulovaným OpenRouterem bez klíče a kreditu.

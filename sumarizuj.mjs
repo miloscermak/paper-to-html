@@ -47,6 +47,7 @@ async function main() {
   const { html, study, usage } = await summarize(positionals[0], { doi, model, apiKey });
   if (study.omitted) console.error(`Vynechané položky nebo citace bez ověřitelné opory: ${study.omitted}.`);
   const dir = fileURLToPath(new URL('./vystupy/', import.meta.url));
+  if (study.missingSections.length) console.error(`Částečné shrnutí. Chybí doklady pro části ${study.missingSections.join(', ')}.`);
   if (!study.originalTitle) console.error('Název studie ověř před sdílením podle originálu.');
   const baseName = fileName(study.originalTitle || study.headline);
   let destination = values.vystup ? resolve(values.vystup) : resolve(dir, baseName + '.html');

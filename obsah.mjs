@@ -94,6 +94,14 @@ export async function requestStudy({ source, publication, methodology, model, ap
 }
 
 const compact = text => text.normalize('NFC').replace(/\s+/gu, ' ').trim();
+const lineHyphen = /(\p{L})[-\u00ad\u2010\u2011][ \t]*\r?\n[ \t]*(?=\p{L})/gu;
+
+function citationForms(text) {
+  // Zlomené slovo může být po spojení řádků se spojovníkem i bez něj.
+  const forms = [text, text.replace(lineHyphen, '$1-'), text.replace(lineHyphen, '$1')];
+  return new Set(forms.map(form => compact(form.replace(/\u00ad/gu, '').replace(/[‐‑]/gu, '-'))));
+}
+
 const numberPattern = /[+−-]?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)|\d+)(?:[,.]\d+)?(?:[eE][+−-]?\d+)?(?:\s*(?:%|procent\p{L}*|percent\p{L}*))?/giu;
 
 function numbers(text) {
@@ -115,9 +123,9 @@ const sectionHeading = /^[ \t]*(?:\d+\.?[ \t]+)?(abstract|abstrakt|souhrn|zhrnut
 function articleBody(part) {
   if (excluded.test(part.label.trim())) return [];
   const headings = [...part.text.matchAll(sectionHeading)];
-  const beginning = compact(part.text.slice(0, headings[0]?.index ?? part.text.length));
+  const beginning = part.text.slice(0, headings[0]?.index ?? part.text.length);
   const segments = headings.flatMap((heading, index) => excluded.test(heading[1]) ? [] : [
-    compact(part.text.slice(heading.index, headings[index + 1]?.index ?? part.text.length)),
+    part.text.slice(heading.index, headings[index + 1]?.index ?? part.text.length),
   ]);
   return [beginning, ...segments];
 }
@@ -127,16 +135,30 @@ export function verifyStudy(study, source) {
     throw new Error('Zdroj neobsahuje celý text potřebný ke shrnutí. Zkus úplné PDF nebo plný text.');
   }
 
-  const parts = new Map(source.parts.map(part => [part.id, { ...part, text: compact(part.text), body: articleBody(part) }]));
+  const parts = new Map(source.parts.map(part => [part.id, {
+    ...part, text: compact(part.text), whole: [...citationForms(part.text)],
+    body: articleBody(part).flatMap(segment => [...citationForms(segment)]),
+  }]));
   let omitted = 0;
   function verifiedCitations(items, result = false) {
     return items.flatMap(item => {
-      const part = parts.get(item.part);
       const excerpt = compact(item.excerpt);
-      if (!part || excerpt.length < 12 || excerpt.length > 350 || !part.text.includes(excerpt)
-          || (result && !part.body.some(segment => segment.includes(excerpt)))) {
+      if (excerpt.length < 12 || excerpt.length > 350) {
         omitted++;
         return [];
+      }
+      const forms = [...citationForms(item.excerpt)];
+      const matches = part => (result ? part.body : part.whole).some(text =>
+        forms.some(form => form.length >= 12 && text.includes(form)));
+      let part = parts.get(item.part);
+      if (!part || !matches(part)) {
+        // Číslo části opravíme jen při jediné shodě ve zdroji.
+        const candidates = [...parts.values()].filter(matches);
+        if (candidates.length !== 1) {
+          omitted++;
+          return [];
+        }
+        [part] = candidates;
       }
       const locator = compact(item.locator);
       const label = part.label || (source.parts.length === 1 ? 'Plný text' : `Část ${part.id}`);
@@ -165,12 +187,10 @@ export function verifyStudy(study, source) {
   const title = compact(study.originalTitle);
   const titleKey = title.toLowerCase();
   const originalTitle = titleKey && [...parts.values()].some(part => part.text.toLowerCase().includes(titleKey)) ? title : '';
-  const lead = grounded([study.lead], 1, true)[0];
+  const lead = grounded([study.lead], 1, true)[0] || null;
   const findings = grounded(study.findings, 5, true);
   const method = grounded(study.method, 4);
-  if (!lead || !findings.length || !method.length) {
-    throw new Error('Chybí ověřitelný doklad k úvodu, metodě nebo zjištěním. Zkus jiné PDF či přesnější model.');
-  }
+  const methodDetail = grounded(study.methodDetail, 4);
 
   const cleanNotes = (items, maximum) => items.slice(0, maximum).filter(item =>
     item.title.trim() && item.text.trim() && backedBy(`${item.title} ${item.text}`, []));
@@ -189,6 +209,14 @@ export function verifyStudy(study, source) {
       ? [{ ...chart, points }] : [];
   });
 
+  if (!lead && !findings.length && !method.length && !methodDetail.length && !charts.length) {
+    throw new Error('Model nevrátil ověřitelný doklad k hlavním částem studie. Shrnutí se nepodařilo sestavit.');
+  }
+  const missingSections = [
+    !lead && 'úvod', !method.length && !methodDetail.length && 'metodika',
+    !findings.length && 'hlavní zjištění',
+  ].filter(Boolean);
+
   return {
     originalTitle,
     authors: study.authors.filter(inSource),
@@ -196,12 +224,13 @@ export function verifyStudy(study, source) {
     publication: inSource(study.publication) ? study.publication : '',
     date: inSource(study.date) ? study.date : '',
     publicationKind: study.publicationKind,
-    headline: study.headline.trim() && backedBy(study.headline, lead.citations) ? study.headline.trim() : originalTitle || 'Shrnutí studie',
+    headline: lead && study.headline.trim() && backedBy(study.headline, lead.citations)
+      ? study.headline.trim() : originalTitle || 'Shrnutí studie',
     lead,
     terms: cleanNotes(study.terms, 4),
     background: grounded(study.background, 2),
     method,
-    methodDetail: grounded(study.methodDetail, 4),
+    methodDetail,
     charts,
     findings,
     authorLimits: grounded(study.authorLimits, 6),
@@ -209,6 +238,7 @@ export function verifyStudy(study, source) {
     editorial: backedBy(study.editorial, []) ? study.editorial.trim() : '',
     impacts: cleanNotes(study.impacts, 3),
     questions: cleanNotes(study.questions, 3),
+    missingSections,
     omitted,
   };
 }

@@ -78,10 +78,13 @@ form.addEventListener('submit', async event => {
     const price = Number.isFinite(usage?.cost) ? `Cena dle OpenRouteru ${usage.cost.toFixed(4)} USD.` : '';
     const omitted = study.omitted ? `Vynechané nedoložené položky nebo citace: ${study.omitted}.` : '';
     const titleNotice = study.originalTitle ? '' : 'Název studie ověř před sdílením podle originálu.';
-    document.getElementById('result-meta').textContent = [titleNotice, price, omitted].filter(Boolean).join(' ');
+    const missing = study.missingSections.length ? `Chybí doklady pro části ${study.missingSections.join(', ')}.` : '';
+    document.getElementById('result-meta').textContent = [missing, titleNotice, price, omitted].filter(Boolean).join(' ');
+    const heading = document.getElementById('result-title');
+    heading.textContent = missing ? 'Částečné shrnutí je hotové' : 'Shrnutí je hotové';
     result.hidden = false;
     report('HTML je připravené ke stažení.');
-    document.getElementById('result-title').focus();
+    heading.focus();
   } catch (error) {
     const message = error.name === 'TimeoutError' ? 'Zpracování trvalo příliš dlouho. Zkus to znovu.' : error.message;
     report(message, true);

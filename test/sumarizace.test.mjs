@@ -95,13 +95,40 @@ test('neověřený název i nedoložený titulek vynechá, doložené shrnutí z
   assert.doesNotMatch(html, /A Different Study Title|999 čtenářích/);
 });
 
-test('abstrakt a vymyšlené procento nestačí jako důkaz úvodu', () => {
+test('abstrakt a vymyšlené procento úvod nedoloží, zbytek může do HTML', () => {
   const study = example();
   study.lead.text = 'Pokus se týkal 999 čtenářů.';
   study.lead.citations[0].excerpt = abstract;
-  assert.throws(() => verifyStudy(study, { parts }), /ověřitelný doklad/);
+  const verified = verifyStudy(study, { parts });
+  assert.equal(verified.lead, null);
+  assert.deepEqual(verified.missingSections, ['úvod']);
+  const html = renderPage(verified, {}, { notices: [] }, { css: '', script: '' });
+  assert.match(html, /Částečné shrnutí/);
+  assert.match(html, /Klíčová zjištění/);
+  assert.doesNotMatch(html, /999 čtenářů/);
+
   study.lead.text = 'Doma dalo přednost oknu 28 procent čtenářů.';
   study.lead.citations[0].excerpt = result;
+  assert.equal(verifyStudy(study, { parts }).lead, null);
+});
+
+test('najde citaci přes dělení slova a opraví chybnou stránku při jediné shodě', () => {
+  const study = example();
+  const resultPage = { id: 2, label: 'Str. 2 v PDF', text: 'Results\n' + result.replace('window', 'win‑\ndow') };
+  const source = { parts: [{ ...parts[0], text: sourceText.replace(result, '') }, resultPage] };
+  const verified = verifyStudy(study, source);
+  assert.equal(verified.lead.citations[0].location, 'Str. 2 v PDF');
+  assert.equal(verified.lead.citations[0].excerpt, result);
+  source.parts.push({ ...resultPage, id: 3, label: 'Str. 3 v PDF' });
+  assert.equal(verifyStudy(study, source).lead, null);
+});
+
+test('bez plného textu nebo doložených hlavních bloků HTML nevznikne', () => {
+  const study = example();
+  study.lead.citations[0].excerpt = 'This quotation does not appear in the document.';
+  study.method = [];
+  study.findings = [];
+  study.charts = [];
   assert.throws(() => verifyStudy(study, { parts }), /ověřitelný doklad/);
   study.sourceStatus = 'incomplete';
   assert.throws(() => verifyStudy(study, { parts }), /celý text/);
