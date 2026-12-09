@@ -73,6 +73,14 @@ test('doložené hodnoty projdou, číslo z jiné pasáže a neexistující cita
   assert.equal(verified.background.length, 0);
 });
 
+test('přijme název vysázený malými písmeny přes dva řádky s odkazem na poznámku', () => {
+  const source = { parts: [{ ...parts[0], text: sourceText.replace(title, 'reading with a\nview 1 / Alex Reed') }] };
+  const study = example();
+  assert.equal(verifyStudy(study, source).originalTitle, title);
+  study.originalTitle = 'A Different Study Title';
+  assert.throws(() => verifyStudy(study, source), /Název, který vrátil model/);
+});
+
 test('abstrakt a vymyšlené procento nestačí jako důkaz úvodu', () => {
   const study = example();
   study.lead.text = 'Pokus se týkal 999 čtenářů.';
