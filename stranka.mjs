@@ -56,7 +56,7 @@ function kpis(charts) {
     <span class="kpi-label">${prose(item.label)}</span></a>`).join('')}</div>`;
 }
 
-export function renderPage(study, source, publication, { css, script }) {
+export function renderPage(study, source, publication, { css, script, model }) {
   const url = publicUrl(source.doi ? doiUrl(source.doi) : source.url);
   const title = prose(study.originalTitle);
   const sourceTitle = url ? `<a href="${escape(url)}">${title || 'Odkaz na studii'}</a>` : title;
@@ -128,7 +128,7 @@ ${sections.map(({ id, title, content }) =>
   ).join('\n')}
 <footer class="meta">
 ${bibliography ? `<p>${bibliography}</p>` : ''}
-<p>Souhrn připravila AI. Citace v rozbalovacích blocích vedou k příslušným místům v textu.</p>
+<p>Souhrn připravila AI${model ? ` (${prose(model)})` : ''}. Citace v rozbalovacích blocích vedou k příslušným místům v textu.</p>
 </footer>
 </main>
 <script>${script}</script>

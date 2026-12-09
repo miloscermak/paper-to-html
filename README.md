@@ -6,11 +6,11 @@ Z vědecké studie vznikne české klikací HTML. Shrnutí obsahuje metodiku, zj
 
 V Netlify zvol **Add new project → Import a Git repository** a vyber [miloscermak/paper-to-html](https://github.com/miloscermak/paper-to-html). Konfigurace z `netlify.toml` spustí `npm run build` a nasadí složku `_site`. Web nepotřebuje backend ani proměnné prostředí s klíči.
 
-Uživatel vloží PDF, soubor TXT nebo Markdown, plný text či veřejný odkaz. Pak zadá vlastní [klíč k OpenRouteru](https://openrouter.ai/keys). Web ho drží v otevřené stránce a používá jen jako autorizaci přímého požadavku na OpenRouter. Neukládá ho do souborů, cookies ani úložiště prohlížeče. PDF se čte v prohlížeči. OpenRouter dostává vytažený text a používá kredit zadaného klíče.
+Uživatel vloží PDF, soubor TXT nebo Markdown, plný text či veřejný odkaz. Pak zadá vlastní [klíč k OpenRouteru](https://openrouter.ai/keys). Web ho drží v otevřené stránce a používá jen jako autorizaci přímého požadavku na OpenRouter. Neukládá ho do souborů, cookies ani úložiště prohlížeče. Prohlížeč posílá OpenRouteru původní PDF a očíslovaný text pro dohledání citací. OpenRouter čerpá kredit zadaného klíče.
 
-Výchozí model je [GPT‑6.1 Terra](https://openrouter.ai/openai/gpt-6.1-terra). Pro složitější práci je v nabídce GPT‑6.2 Sol. Po zpracování se zobrazí skutečná cena, pokud ji OpenRouter vrátí.
+Výchozí model je [Gemini 4 Neon](https://openrouter.ai/google/gemini-4-neon). V nabídce **DOI a model** je také [GPT‑6.2 Sol](https://openrouter.ai/openai/gpt-6.2-sol). Oba dostávají stejné zadání i nastavení. Po zpracování se zobrazí použitý model a cena, pokud ji OpenRouter vrátí.
 
-Některé weby vydavatelů nepovolují přímé načtení z jiné stránky. Pak stáhni PDF a vlož ho jako soubor. Skeny potřebují předem doplnit textovou vrstvu. Grafy a tabulky uložené výhradně jako obrázky potřebují textový přepis.
+Některé weby vydavatelů nepovolují přímé načtení z jiné stránky. Pak stáhni PDF a vlož ho jako soubor. Skeny potřebují předem doplnit textovou vrstvu. Grafy a tabulky uložené výhradně jako obrázky potřebují textový přepis, pokud z nich má nástroj ověřovat citace a čísla.
 
 ## Místní náhled
 

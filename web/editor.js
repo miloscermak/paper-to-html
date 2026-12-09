@@ -62,7 +62,9 @@ form.addEventListener('submit', async event => {
     return;
   }
 
-  const model = document.getElementById('model').value;
+  const modelSelect = document.getElementById('model');
+  const model = modelSelect.value;
+  const modelName = modelSelect.selectedOptions[0].textContent;
   submit.disabled = true;
   report('Připravuji zpracování…');
   try {
@@ -79,7 +81,7 @@ form.addEventListener('submit', async event => {
     const omitted = study.omitted ? `Vynechané nedoložené položky nebo citace: ${study.omitted}.` : '';
     const titleNotice = study.originalTitle ? '' : 'Název studie ověř před sdílením podle originálu.';
     const missing = study.missingSections.length ? `Chybí doklady pro části ${study.missingSections.join(', ')}.` : '';
-    document.getElementById('result-meta').textContent = [missing, titleNotice, price, omitted].filter(Boolean).join(' ');
+    document.getElementById('result-meta').textContent = [missing, titleNotice, `Model ${modelName}.`, price, omitted].filter(Boolean).join(' ');
     const heading = document.getElementById('result-title');
     heading.textContent = missing ? 'Částečné shrnutí je hotové' : 'Shrnutí je hotové';
     result.hidden = false;

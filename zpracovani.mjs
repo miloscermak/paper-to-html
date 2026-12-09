@@ -43,5 +43,5 @@ export async function summarizeSource(input, {
   log(`Zpracovávám studii přes ${model}…`);
   const { study, usage } = await requestStudy({ source, publication, methodology: assets.methodology, model, apiKey, fetcher });
   const verified = verifyStudy(study, source);
-  return { html: renderPage(verified, source, publication, assets), study: verified, usage };
+  return { html: renderPage(verified, source, publication, { ...assets, model }), study: verified, usage };
 }

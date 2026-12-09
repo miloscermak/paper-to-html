@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { extname, join, resolve } from 'node:path';
+import { readFile, stat } from 'node:fs/promises';
+import { basename, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { doiFrom, doiUrl, enoughText, headerDoi, NO_TEXT, publicUrl, validateSource } from './publikace.mjs';
 
@@ -33,10 +32,13 @@ async function run(program, args, input) {
   });
 }
 
-async function fromPdf(file, url = '', doi = '') {
-  const text = await run('pdftotext', ['-layout', '-enc', 'UTF-8', resolve(file), '-']);
+async function fromPdf(data, { filename = 'studie.pdf', url = '', doi = '' } = {}) {
+  const text = await run('pdftotext', ['-layout', '-enc', 'UTF-8', '-', '-'], data);
   const pages = text.split('\f').map((page, index) => ({ label: `Str. ${index + 1} v PDF`, text: page.trim() }));
-  return { parts: pages.filter(page => page.text), url, doi: headerDoi(text) || doi };
+  return {
+    parts: pages.filter(page => page.text), url, doi: headerDoi(text) || doi,
+    pdf: new File([data], filename, { type: 'application/pdf' }),
+  };
 }
 
 async function download(url, fetcher) {
@@ -53,17 +55,6 @@ async function download(url, fetcher) {
   return { data: Buffer.concat(chunks), type: response.headers.get('content-type') || '', url: response.url || url };
 }
 
-async function fromDownloadedPdf(data, url, doi) {
-  const dir = await mkdtemp(join(tmpdir(), 'paper-to-html-'));
-  try {
-    const path = join(dir, 'studie.pdf');
-    await writeFile(path, data);
-    return await fromPdf(path, url, doi);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
 function plainSource(data, url = '') {
   const text = data.toString('utf8').trim();
   return { parts: [{ label: 'Plný text', text }], url, doi: headerDoi(text) };
@@ -76,7 +67,7 @@ async function fromUrl(url, fetcher, allowPdfLink = true) {
   const arxivId = pageUrl.hostname === 'arxiv.org' && pageUrl.pathname.match(/^\/(?:abs|pdf)\/(.+)$/)?.[1];
   const arxivDoi = arxivId ? doiFrom('10.48550/arXiv.' + arxivId.replace(/(?:v\d+)?(?:\.pdf)?$/, '')) : '';
   if (data.subarray(0, 5).toString() === '%PDF-') {
-    const pdf = await fromDownloadedPdf(data, resolvedUrl, doi);
+    const pdf = await fromPdf(data, { url: resolvedUrl, doi });
     return arxivDoi ? { ...pdf, doi: arxivDoi, publishedDoi: pdf.doi } : pdf;
   }
   if (type.startsWith('text/plain')) return plainSource(data, resolvedUrl);
@@ -112,7 +103,7 @@ export async function loadSource(input, fetcher = fetch) {
     const file = resolve(input);
     if ((await stat(file)).size > MAX_FILE) throw new Error('Soubor je větší než 25 MB.');
     const extension = extname(input).toLowerCase();
-    if (extension === '.pdf') source = await fromPdf(file);
+    if (extension === '.pdf') source = await fromPdf(await readFile(file), { filename: basename(file) });
     else if (['.txt', '.md'].includes(extension)) source = plainSource(await readFile(file));
     else throw new Error('Použij PDF, TXT, Markdown, DOI nebo veřejný odkaz.');
   }

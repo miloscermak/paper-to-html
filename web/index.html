@@ -30,7 +30,7 @@
         <div data-source="file" class="field">
           <label for="paper-file">Studie v PDF, TXT nebo Markdownu</label>
           <input id="paper-file" type="file" accept=".pdf,.txt,.md" aria-describedby="file-help" required>
-          <small id="file-help">Do 25 MB. PDF potřebuje textovou vrstvu.</small>
+          <small id="file-help">Do 25 MB. Model dostane původní PDF. Textová vrstva slouží k ověření citací.</small>
         </div>
         <div data-source="link" class="field" hidden>
           <label for="paper-link">Veřejný odkaz nebo DOI</label>
@@ -56,7 +56,7 @@
           <div class="field">
             <label for="model">Model na OpenRouteru</label>
             <select id="model">
-              <option value="openai/gpt-6.1-terra">GPT‑6.1 Terra</option>
+              <option value="google/gemini-4-neon" selected>Gemini 4 Neon</option>
               <option value="openai/gpt-6.2-sol">GPT‑6.2 Sol</option>
             </select>
           </div>

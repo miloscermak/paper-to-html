@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { DEFAULT_MODEL, verifyStudy } from '../obsah.mjs';
+import { DEFAULT_MODEL, requestStudy, verifyStudy } from '../obsah.mjs';
 import { summarize } from '../sumarizuj.mjs';
 import { renderPage } from '../stranka.mjs';
 import { loadSource } from '../zdroj.mjs';
@@ -163,6 +163,37 @@ test('stáhne veřejný text, ověří registr a sestaví offline HTML po jednom
   assert.match(outcome.html, /href="#graf-2"/);
   assert.match(outcome.html, /Crossref/);
   if (process.env.PAPER_TEST_HTML) await writeFile(process.env.PAPER_TEST_HTML, outcome.html);
+});
+
+test('Neon a Sol dostanou stejné zadání i všechny původní bajty PDF', async () => {
+  // Soubor je delší než jeden krok kódování a na konci vyžaduje doplnění base64.
+  const bytes = Buffer.alloc(24_649, 0xff);
+  bytes.write('%PDF-1.7');
+  const source = { parts, pdf: new File([bytes], 'studie.pdf', { type: 'application/pdf' }) };
+  const requests = [];
+  for (const model of [DEFAULT_MODEL, 'openai/gpt-6.2-sol']) {
+    await requestStudy({
+      source, publication: { type: 'journal-article' }, methodology: 'Metodika paper-to-html',
+      model, apiKey: 'test-key', fetcher: async (url, options) => {
+        assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions');
+        requests.push(JSON.parse(options.body));
+        return response(example());
+      },
+    });
+  }
+
+  const [{ model: neon, ...defaultRequest }, { model: sol, ...comparisonRequest }] = requests;
+  assert.equal(neon, 'google/gemini-4-neon');
+  assert.equal(sol, 'openai/gpt-6.2-sol');
+  assert.deepEqual(defaultRequest, comparisonRequest);
+  assert.deepEqual(defaultRequest.plugins, [{ id: 'file-parser', pdf: { engine: 'native' } }]);
+  assert.match(defaultRequest.messages[0].content, /Při čtení tabulek se řiď originálem/);
+  const [text, pdf] = defaultRequest.messages[1].content;
+  assert.deepEqual(JSON.parse(text.text).parts, parts);
+  assert.deepEqual(pdf, {
+    type: 'file',
+    file: { filename: 'studie.pdf', file_data: 'data:application/pdf;base64,' + bytes.toString('base64') },
+  });
 });
 
 test('stažený článek se neposílá modelu', async () => {

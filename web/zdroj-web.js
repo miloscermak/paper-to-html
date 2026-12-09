@@ -7,11 +7,11 @@ const webUrl = (value, base) => {
   return url.startsWith('https://') ? url : '';
 };
 
-async function readPdf(data, url = '') {
+async function readPdf(pdfFile, url = '') {
   const { getDocument, GlobalWorkerOptions } = await import('./pdfjs/pdf.mjs');
   GlobalWorkerOptions.workerSrc = new URL('pdf.worker.mjs', pdfAssets).href;
   const loading = getDocument({
-    data,
+    data: new Uint8Array(await pdfFile.arrayBuffer()),
     cMapUrl: new URL('cmaps/', pdfAssets).href,
     standardFontDataUrl: new URL('standard_fonts/', pdfAssets).href,
     useWasm: false,
@@ -27,7 +27,7 @@ async function readPdf(data, url = '') {
       if (text) parts.push({ label: `Str. ${index} v PDF`, text });
       page.cleanup();
     }
-    return { parts, url, doi: headerDoi(parts[0]?.text || '') };
+    return { parts, url, doi: headerDoi(parts[0]?.text || ''), pdf: pdfFile };
   } finally {
     await loading.destroy();
   }
@@ -96,7 +96,7 @@ async function download(url, fetcher, allowLinkedPdf = true) {
   const arxiv = page.hostname === 'arxiv.org' && page.pathname.match(/^\/(abs|pdf)\/(.+)$/);
   const arxivDoi = arxiv ? doiFrom('10.48550/arXiv.' + arxiv[2].replace(/(?:v\d+)?(?:\.pdf)?$/, '')) : '';
   if (new TextDecoder().decode(data.subarray(0, 5)) === '%PDF-') {
-    const pdf = await readPdf(data, resolved);
+    const pdf = await readPdf(new File([data], 'studie.pdf', { type: 'application/pdf' }), resolved);
     return { ...pdf, doi: doi || arxivDoi || pdf.doi, publishedDoi: arxiv && pdf.doi };
   }
   const text = new TextDecoder().decode(data);
@@ -119,7 +119,7 @@ async function download(url, fetcher, allowLinkedPdf = true) {
 export async function loadWebSource(input, fetcher = fetch) {
   if (input instanceof File) {
     if (input.size > MAX_FILE) throw new Error('Soubor přesahuje limit 25 MB.');
-    if (/\.pdf$/i.test(input.name)) return validateSource(await readPdf(new Uint8Array(await input.arrayBuffer())));
+    if (/\.pdf$/i.test(input.name)) return validateSource(await readPdf(input));
     if (/\.(txt|md)$/i.test(input.name)) return validateSource(fromText(await input.text()));
     throw new Error('Použij soubor PDF, TXT nebo Markdown.');
   }
