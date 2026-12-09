@@ -164,9 +164,7 @@ export function verifyStudy(study, source) {
   // Časopisy někdy sázejí titulky malými písmeny, i když bibliografický záznam začíná velkým.
   const title = compact(study.originalTitle);
   const titleKey = title.toLowerCase();
-  if (!titleKey || ![...parts.values()].some(part => part.text.toLowerCase().includes(titleKey))) {
-    throw new Error('Název, který vrátil model, se nepodařilo dohledat v textu studie.');
-  }
+  const originalTitle = titleKey && [...parts.values()].some(part => part.text.toLowerCase().includes(titleKey)) ? title : '';
   const lead = grounded([study.lead], 1, true)[0];
   const findings = grounded(study.findings, 5, true);
   const method = grounded(study.method, 4);
@@ -192,13 +190,13 @@ export function verifyStudy(study, source) {
   });
 
   return {
-    originalTitle: title,
+    originalTitle,
     authors: study.authors.filter(inSource),
     institutions: study.institutions.filter(inSource),
     publication: inSource(study.publication) ? study.publication : '',
     date: inSource(study.date) ? study.date : '',
     publicationKind: study.publicationKind,
-    headline: study.headline.trim() && backedBy(study.headline, lead.citations) ? study.headline : title,
+    headline: study.headline.trim() && backedBy(study.headline, lead.citations) ? study.headline.trim() : originalTitle || 'Shrnutí studie',
     lead,
     terms: cleanNotes(study.terms, 4),
     background: grounded(study.background, 2),

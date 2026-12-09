@@ -58,9 +58,12 @@ function kpis(charts) {
 
 export function renderPage(study, source, publication, { css, script }) {
   const url = publicUrl(source.doi ? doiUrl(source.doi) : source.url);
-  const sourceTitle = url ? `<a href="${escape(url)}">${prose(study.originalTitle)}</a>` : prose(study.originalTitle);
+  const title = prose(study.originalTitle);
+  const sourceTitle = url ? `<a href="${escape(url)}">${title || 'Odkaz na studii'}</a>` : title;
   const authors = study.authors.join(', ');
   const metadata = [authors, study.publication, study.date].filter(Boolean).join(' · ');
+  const bibliography = [prose(authors), sourceTitle, prose([study.publication, study.date].filter(Boolean).join(', ')),
+    source.doi ? 'DOI ' + prose(source.doi) : ''].filter(Boolean).join('. ');
   const noticeLinks = publication.notices.map(notice => {
     const label = prose(notice.type);
     return notice.doi ? `<a href="${escape(doiUrl(notice.doi))}">${label}</a>` : label;
@@ -111,7 +114,8 @@ ${sections.map(({ id, title }) => `<a href="#${id}">${title}</a>`).join(' ')}
 ${citations(study.lead.citations)}
 <div class="source">
 <p class="meta">${prose(kind)}</p>
-<p>${sourceTitle}</p>
+${sourceTitle ? `<p>${sourceTitle}</p>` : ''}
+${study.originalTitle ? '' : '<p class="meta">Název studie se nepodařilo ověřit.</p>'}
 ${metadata ? `<p class="meta">${prose(metadata)}</p>` : ''}
 ${study.institutions.length ? `<p class="meta">${prose(study.institutions.join(' · '))}</p>` : ''}
 </div>
@@ -122,7 +126,7 @@ ${sections.map(({ id, title, content }) =>
     `<section class="${id === 'glosa' ? 'editorial' : 'section'}" id="${id}"><h2>${title}</h2>${content}</section>`
   ).join('\n')}
 <footer class="meta">
-<p>${prose(authors)}${authors ? '. ' : ''}${sourceTitle}${study.publication ? '. ' + prose(study.publication) : ''}${study.date ? ', ' + prose(study.date) : ''}.${source.doi ? ' DOI ' + prose(source.doi) : ''}</p>
+${bibliography ? `<p>${bibliography}</p>` : ''}
 <p>Souhrn připravila AI. Citace v rozbalovacích blocích vedou k příslušným místům v textu.</p>
 </footer>
 </main>

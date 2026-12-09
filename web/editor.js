@@ -73,11 +73,12 @@ form.addEventListener('submit', async event => {
     if (downloadUrl) URL.revokeObjectURL(downloadUrl);
     downloadUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
     download.href = downloadUrl;
-    download.download = fileName(study.originalTitle) + '.html';
+    download.download = fileName(study.originalTitle || study.headline) + '.html';
     frame.srcdoc = html;
     const price = Number.isFinite(usage?.cost) ? `Cena dle OpenRouteru ${usage.cost.toFixed(4)} USD.` : '';
     const omitted = study.omitted ? `Vynechané nedoložené položky nebo citace: ${study.omitted}.` : '';
-    document.getElementById('result-meta').textContent = [price, omitted].filter(Boolean).join(' ');
+    const titleNotice = study.originalTitle ? '' : 'Název studie ověř před sdílením podle originálu.';
+    document.getElementById('result-meta').textContent = [titleNotice, price, omitted].filter(Boolean).join(' ');
     result.hidden = false;
     report('HTML je připravené ke stažení.');
     document.getElementById('result-title').focus();

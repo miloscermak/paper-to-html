@@ -47,7 +47,9 @@ async function main() {
   const { html, study, usage } = await summarize(positionals[0], { doi, model, apiKey });
   if (study.omitted) console.error(`Vynechané položky nebo citace bez ověřitelné opory: ${study.omitted}.`);
   const dir = fileURLToPath(new URL('./vystupy/', import.meta.url));
-  let destination = values.vystup ? resolve(values.vystup) : resolve(dir, fileName(study.originalTitle) + '.html');
+  if (!study.originalTitle) console.error('Název studie ověř před sdílením podle originálu.');
+  const baseName = fileName(study.originalTitle || study.headline);
+  let destination = values.vystup ? resolve(values.vystup) : resolve(dir, baseName + '.html');
   if (!values.vystup) await mkdir(dir, { recursive: true });
 
   // Zápis přes wx chrání už hotový výstup i při souběžných spuštěních.
@@ -58,7 +60,7 @@ async function main() {
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
       if (values.vystup) throw new Error(`Soubor už existuje. Zvol jiný název než ${destination}.`);
-      destination = resolve(dir, `${fileName(study.originalTitle)}-${index}.html`);
+      destination = resolve(dir, `${baseName}-${index}.html`);
     }
   }
   if (usage) {

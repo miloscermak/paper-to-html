@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { DEFAULT_MODEL, verifyStudy } from '../obsah.mjs';
 import { summarize } from '../sumarizuj.mjs';
+import { renderPage } from '../stranka.mjs';
 import { loadSource } from '../zdroj.mjs';
 
 const title = 'Reading With a View';
@@ -77,8 +78,21 @@ test('přijme název vysázený malými písmeny přes dva řádky s odkazem na 
   const source = { parts: [{ ...parts[0], text: sourceText.replace(title, 'reading with a\nview 1 / Alex Reed') }] };
   const study = example();
   assert.equal(verifyStudy(study, source).originalTitle, title);
+});
+
+test('neověřený název i nedoložený titulek vynechá, doložené shrnutí zachová', () => {
+  const study = example();
   study.originalTitle = 'A Different Study Title';
-  assert.throws(() => verifyStudy(study, source), /Název, který vrátil model/);
+  study.headline = 'Zjištění o 999 čtenářích';
+  const source = { parts, url: 'https://example.test/paper' };
+  const verified = verifyStudy(study, source);
+  const html = renderPage(verified, source, { notices: [] }, { css: '', script: '' });
+  assert.equal(verified.originalTitle, '');
+  assert.match(html, /<h1>Shrnutí studie<\/h1>/);
+  assert.match(html, /Název studie se nepodařilo ověřit/);
+  assert.match(html, /<a href="https:\/\/example.test\/paper">Odkaz na studii<\/a>/);
+  assert.match(html, /Doma dalo přednost oknu 28 čtenářů/);
+  assert.doesNotMatch(html, /A Different Study Title|999 čtenářích/);
 });
 
 test('abstrakt a vymyšlené procento nestačí jako důkaz úvodu', () => {
