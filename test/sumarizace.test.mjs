@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { DEFAULT_MODEL, MAX_OUTPUT_TOKENS, requestStudy, verifyStudy } from '../obsah.mjs';
 import { summarize } from '../sumarizuj.mjs';
-import { checkPublication, headerDoi } from '../publikace.mjs';
+import { checkPublication, headerDoi, pdfDoi, titleMatches } from '../publikace.mjs';
 import { fromEuropePmc } from '../europepmc.mjs';
 import { renderPage } from '../stranka.mjs';
 import { loadSource } from '../zdroj.mjs';
@@ -450,4 +450,13 @@ test('z Europe PMC složí oddíly, tabulku i financování a vynechá literatur
   assert.match(source.parts[2].text, /Home\s*\|\s*28/);
   assert.doesNotMatch(JSON.stringify(source.parts), /SECRET/);
   assert.equal(source.doi, '10.5555/demo');
+});
+
+test('na první straně PDF najde DOI pod abstraktem i razítko arXivu, nejasné případy nehádá', () => {
+  const page = 'Title\nAbstract\nText https://doi.org/10.1371/journal.\npone.0185809\nPLOS ONE | https://doi.org/10.1371/journal.pone.0185809 October';
+  assert.deepEqual(pdfDoi(page), { doi: '10.1371/journal.pone.0185809', doiGuessed: true });
+  assert.deepEqual(pdfDoi('Title\nAbstract\narXiv:2302.06590v1 [cs.SE] 13 Feb 2023'), { doi: '10.48550/arxiv.2302.06590' });
+  assert.deepEqual(pdfDoi(page + '\nhttps://doi.org/10.5555/jina'), { doi: '' });
+  assert.ok(titleMatches('Reading with a <i>View</i> ', { parts }));
+  assert.ok(!titleMatches('A Different Study Title', { parts }));
 });

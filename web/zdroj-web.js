@@ -1,5 +1,5 @@
 import { fromEuropePmc } from './europepmc.mjs';
-import { doiFrom, doiUrl, enoughText, headerDoi, NO_TEXT, publicUrl, validateSource } from './publikace.mjs';
+import { doiFrom, doiUrl, enoughText, headerDoi, NO_TEXT, pdfDoi, publicUrl, validateSource } from './publikace.mjs';
 
 const MAX_FILE = 25 * 1024 * 1024;
 const pdfAssets = new URL('./pdfjs/', import.meta.url);
@@ -27,7 +27,7 @@ async function readPdf(pdfFile, url = '') {
       if (text) parts.push({ label: `Str. ${index} v PDF`, text });
       page.cleanup();
     }
-    return { parts, url, doi: headerDoi(parts[0]?.text || ''), pdf: pdfFile };
+    return { parts, url, ...pdfDoi(parts[0]?.text || ''), pdf: pdfFile };
   } catch (error) {
     throw new Error(error.name === 'PasswordException'
       ? 'PDF je chráněné heslem. Ulož kopii bez hesla a vlož ji znovu.' : 'PDF se nepodařilo přečíst. Soubor může být poškozený.');
@@ -112,7 +112,7 @@ async function download(url, fetcher, allowLinkedPdf = true) {
   const arxivDoi = arxiv ? doiFrom('10.48550/arXiv.' + arxiv[1].replace(/(?:v\d+)?(?:\.pdf)?$/, '')) : '';
   if (new TextDecoder().decode(data.subarray(0, 5)) === '%PDF-') {
     const pdf = await readPdf(new File([data], 'studie.pdf', { type: 'application/pdf' }), resolved);
-    return { ...pdf, doi: doi || arxivDoi || pdf.doi, publishedDoi: arxiv ? pdf.doi : '' };
+    return { ...pdf, doi: doi || arxivDoi || pdf.doi, doiGuessed: !doi && !arxivDoi && pdf.doiGuessed, publishedDoi: arxiv ? pdf.doi : '' };
   }
   const text = new TextDecoder().decode(data);
   if (type.startsWith('text/plain')) return fromText(text, resolved);
@@ -122,7 +122,7 @@ async function download(url, fetcher, allowLinkedPdf = true) {
   if (allowLinkedPdf && pdfUrl && pdfUrl !== resolved) {
     try {
       const pdf = await download(pdfUrl, fetcher, false);
-      if (enoughText(pdf)) return { ...pdf, url: resolved, doi: articleDoi || pdf.doi };
+      if (enoughText(pdf)) return { ...pdf, url: resolved, doi: articleDoi || pdf.doi, doiGuessed: !articleDoi && pdf.doiGuessed };
     } catch (error) {
       if (!enoughText(article)) throw error;
     }

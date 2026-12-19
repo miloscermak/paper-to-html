@@ -29,6 +29,25 @@ export function headerDoi(text) {
   return doiFrom(match?.[1]?.replace(/[.,;]+$/, ''));
 }
 
+// Vydavatelé tisknou DOI i pod abstrakt, arXiv dává na první stranu razítko.
+export function pdfDoi(firstPage) {
+  const certain = headerDoi(firstPage);
+  if (certain) return { doi: certain };
+  const arxiv = firstPage.match(/\barXiv:(\d{4}\.\d{4,5})(?:v\d+)?\s*\[[a-z-]+(?:\.[a-z-]+)?\]/i)?.[1];
+  if (arxiv) return { doi: '10.48550/arxiv.' + arxiv };
+  const found = [...new Set([...firstPage.matchAll(/(?:doi\.org\/|\bdoi\s*:?\s*)(10\.\d{4,9}\/[^\s<>"]+)/gi)]
+    .map(match => doiFrom(match[1].replace(/[.,;)\]]+$/, ''))).filter(Boolean))];
+  // DOI zlomené na konci řádku je jen začátkem toho úplného.
+  const complete = found.filter(doi => !found.some(other => other !== doi && other.startsWith(doi)));
+  return complete.length === 1 ? { doi: complete[0], doiGuessed: true } : { doi: '' };
+}
+
+const squash = text => text.replace(/<[^>]+>/g, '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\d]+/gu, '');
+export function titleMatches(title, source) {
+  const key = squash(title || '').slice(0, 60);
+  return key.length >= 12 && source.parts.some(part => squash(part.text).includes(key));
+}
+
 export function enoughText(source) {
   return source.parts.reduce((size, part) => size + part.text.length, 0) >= 1000;
 }
@@ -94,7 +113,7 @@ async function crossrefFacts(record, doi, fetcher) {
   const funders = [...new Set((record.funder || []).map(funder => funder.name).filter(Boolean))].slice(0, 5);
   if (funders.length) facts.push({ title: 'Financování podle registru', text: funders.join(', ') + '.' });
   return {
-    facts, journal: journal || '', year: year ? String(year) : '',
+    facts, title: record.title?.[0] || '', journal: journal || '', year: year ? String(year) : '',
     authors: (record.author || []).map(author => [author.given, author.family].filter(Boolean).join(' ')).filter(Boolean),
   };
 }

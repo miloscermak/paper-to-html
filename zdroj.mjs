@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { basename, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fromEuropePmc } from './europepmc.mjs';
-import { doiFrom, doiUrl, enoughText, headerDoi, NO_TEXT, publicUrl, validateSource } from './publikace.mjs';
+import { doiFrom, doiUrl, enoughText, headerDoi, NO_TEXT, pdfDoi, publicUrl, validateSource } from './publikace.mjs';
 
 const MAX_FILE = 25 * 1024 * 1024;
 const MAX_TEXT = 350_000;
@@ -34,10 +34,11 @@ async function run(program, args, input) {
 }
 
 async function fromPdf(data, { filename = 'studie.pdf', url = '' } = {}) {
-  const text = await run('pdftotext', ['-layout', '-enc', 'UTF-8', '-', '-'], data);
+  // Bez přepínače -layout, ten u sazby do sloupců prokládá věty textem ze sousedního sloupce.
+  const text = await run('pdftotext', ['-enc', 'UTF-8', '-', '-'], data);
   const pages = text.split('\f').map((page, index) => ({ label: `Str. ${index + 1} v PDF`, text: page.trim() }));
   return {
-    parts: pages.filter(page => page.text), url, doi: headerDoi(text),
+    parts: pages.filter(page => page.text), url, ...pdfDoi(pages[0].text),
     pdf: new File([data], filename, { type: 'application/pdf' }),
   };
 }
@@ -69,7 +70,7 @@ async function fromUrl(url, fetcher, allowPdfLink = true) {
   const arxivDoi = arxivId ? doiFrom('10.48550/arXiv.' + arxivId.replace(/(?:v\d+)?(?:\.pdf)?$/, '')) : '';
   if (data.subarray(0, 5).toString() === '%PDF-') {
     const pdf = await fromPdf(data, { url: resolvedUrl });
-    return { ...pdf, doi: doi || arxivDoi || pdf.doi, publishedDoi: arxivDoi ? pdf.doi : '' };
+    return { ...pdf, doi: doi || arxivDoi || pdf.doi, doiGuessed: !doi && !arxivDoi && pdf.doiGuessed, publishedDoi: arxivDoi ? pdf.doi : '' };
   }
   if (type.startsWith('text/plain')) return plainSource(data, resolvedUrl);
   const { metadata, sections } = JSON.parse(await run('python3', [fileURLToPath(new URL('./html_source.py', import.meta.url))], data));
@@ -82,6 +83,7 @@ async function fromUrl(url, fetcher, allowPdfLink = true) {
       const pdf = await fromUrl(linkedPdf, fetcher, false);
       if (enoughText(pdf)) {
         return { ...pdf, url: resolvedUrl, doi: doi || arxivDoi || articleDoi || pdf.doi,
+          doiGuessed: !doi && !arxivDoi && !articleDoi && pdf.doiGuessed,
           publishedDoi: arxivId ? articleDoi || pdf.publishedDoi : '' };
       }
     } catch (error) {

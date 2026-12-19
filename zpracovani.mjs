@@ -1,5 +1,5 @@
 import { DEFAULT_MODEL, requestStudy, verifyStudy } from './obsah.mjs';
-import { checkPublication, doiUrl } from './publikace.mjs';
+import { checkPublication, doiUrl, titleMatches } from './publikace.mjs';
 import { renderPage } from './stranka.mjs';
 
 export function fileName(title) {
@@ -20,6 +20,11 @@ export async function summarizeSource(input, {
   source.doi = doi || source.doi;
   log('Ověřuji publikační záznam…');
   let publication = await checkPublication(source, fetcher);
+  if (!doi && source.doiGuessed && !titleMatches(publication.title, source)) {
+    // DOI mimo hlavičku může patřit citované práci. Bez shody názvu ho nepoužijeme.
+    source.doi = '';
+    publication = await checkPublication(source, fetcher);
+  }
 
   function assertNotRetracted({ notices }) {
     const retraction = notices.find(notice => /retract|withdraw|removal/i.test(notice.type));
