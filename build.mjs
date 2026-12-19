@@ -7,8 +7,8 @@ await rm(output, { recursive: true, force: true });
 await mkdir(output);
 await cp(new URL('web/', root), output, { recursive: true });
 
-const assets = ['metodika.md', 'vzhled.css', 'interakce.js', 'obsah.mjs',
-  'publikace.mjs', 'stranka.mjs', 'zpracovani.mjs'];
+const assets = ['vzhled.css', 'interakce.js', 'obsah.mjs', 'zadani.mjs',
+  'europepmc.mjs', 'publikace.mjs', 'stranka.mjs', 'zpracovani.mjs'];
 const pdf = new URL('node_modules/pdfjs-dist/', root);
 const pdfOutput = new URL('pdfjs/', output);
 await mkdir(pdfOutput);

@@ -17,10 +17,10 @@ Výsledkem je samostatné HTML ve složce vystupy. Klíč patří do souboru .en
 `;
 
 export async function summarize(input, { log = console.error, ...options } = {}) {
-  const [methodology, css, script] = await Promise.all(
-    ['metodika.md', 'vzhled.css', 'interakce.js'].map(file => readFile(new URL(file, import.meta.url), 'utf8')),
+  const [css, script] = await Promise.all(
+    ['vzhled.css', 'interakce.js'].map(file => readFile(new URL(file, import.meta.url), 'utf8')),
   );
-  return summarizeSource(input, { ...options, log, loadSource, assets: { methodology, css, script } });
+  return summarizeSource(input, { ...options, log, loadSource, assets: { css, script } });
 }
 
 async function main() {

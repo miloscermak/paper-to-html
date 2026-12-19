@@ -5,7 +5,6 @@ function updateProgress() {
   progress.value = distance > 0 ? Math.min(1, scrollY / distance) : 1;
 }
 
-const tabSelections = new Map();
 for (const group of document.querySelectorAll('[data-tabs]')) {
   const panels = [...group.children];
   if (panels.length < 2) continue;
@@ -47,24 +46,11 @@ for (const group of document.querySelectorAll('[data-tabs]')) {
       select(destinations[event.key], true);
     });
     tablist.append(tab);
-    tabSelections.set(panel.id, () => select(index));
   });
   select(0);
 }
 
-function followHash(hash = location.hash) {
-  const id = hash.slice(1);
-  if (!tabSelections.has(id)) return;
-  tabSelections.get(id)();
-  document.getElementById(id).scrollIntoView();
-}
-
-for (const link of document.querySelectorAll('.kpis a')) {
-  link.addEventListener('click', () => followHash(link.hash));
-}
-addEventListener('hashchange', () => followHash());
 addEventListener('scroll', updateProgress, { passive: true });
 addEventListener('resize', updateProgress);
 document.addEventListener('toggle', updateProgress, true);
-followHash();
 updateProgress();

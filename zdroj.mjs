@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import { basename, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fromEuropePmc } from './europepmc.mjs';
 import { doiFrom, doiUrl, enoughText, headerDoi, NO_TEXT, publicUrl, validateSource } from './publikace.mjs';
 
 const MAX_FILE = 25 * 1024 * 1024;
@@ -95,7 +96,7 @@ export async function loadSource(input, fetcher = fetch) {
   const url = publicUrl(input) || (doiFrom(input) && doiUrl(doiFrom(input)));
   if (url) {
     try {
-      source = await fromUrl(url, fetcher);
+      source = await fromEuropePmc(url, fetcher) || await fromUrl(url, fetcher);
     } catch (error) {
       const reason = error.name === 'TimeoutError' ? 'Zdroj neodpověděl včas.' : error.message;
       throw new Error(`${NO_TEXT} ${reason}`);

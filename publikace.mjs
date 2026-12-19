@@ -49,10 +49,60 @@ async function recordAt(url, fetcher) {
   return response.json();
 }
 
+// Citovanost a zařazení časopisu jsou jen doplněk. Když OpenAlex mlčí, shrnutí vznikne i bez nich.
+async function openAlexFacts(doi, year, fetcher) {
+  try {
+    const work = await recordAt(`https://api.openalex.org/works/doi:${encodeURIComponent(doi)}`
+      + '?select=doi,citation_normalized_percentile,primary_location', fetcher);
+    // OpenAlex slučuje preprint s vydanou verzí. Údaje o jiné verzi sem nepatří.
+    if (!work || doiFrom(work.doi || '') !== doi) return {};
+    const journal = work.primary_location?.source;
+    const stats = journal?.type === 'journal' && journal.id
+      ? (await recordAt(`https://api.openalex.org/sources/${journal.id.split('/').pop()}?select=summary_stats`, fetcher))?.summary_stats : null;
+    const rank = work.citation_normalized_percentile;
+    const settled = new Date().getFullYear() - year >= 2;
+    return {
+      hijacked: journal?.is_suspected_hijacked === true,
+      databases: [journal?.listed_in?.includes('medline') && 'MEDLINE', journal?.is_in_doaj && 'DOAJ'].filter(Boolean),
+      journalMean: stats?.['2yr_mean_citedness'],
+      rank: !settled ? '' : rank?.is_in_top_1_percent ? 'Patří k jednomu procentu nejcitovanějších prací svého oboru a stáří.'
+        : rank?.is_in_top_10_percent ? 'Patří k desetině nejcitovanějších prací svého oboru a stáří.' : '',
+    };
+  } catch {
+    return {};
+  }
+}
+
+async function crossrefFacts(record, doi, fetcher) {
+  const year = record.published?.['date-parts']?.[0]?.[0];
+  const journal = record.type === 'journal-article' ? record['container-title']?.[0] : '';
+  const extra = await openAlexFacts(doi, year, fetcher);
+  const facts = [];
+  if (journal) {
+    const databases = extra.databases?.join(' a ');
+    facts.push({ title: 'Časopis', text: journal + (extra.hijacked ? '. Pozor, OpenAlex má podezření na podvodnou napodobeninu časopisu.'
+      : databases ? `. Zařazení v databázi, která časopisy posuzuje: ${databases}.` : '.') });
+  }
+  if (Number.isFinite(extra.journalMean)) {
+    facts.push({ title: 'Ohlas časopisu', text: `Průměrný počet citací na článek za dva roky: ${extra.journalMean.toLocaleString('cs', { maximumFractionDigits: 1 })}. Je to obdoba impakt faktoru a o kvalitě této konkrétní práce nevypovídá.` });
+  }
+  const cited = record['is-referenced-by-count'];
+  if (Number.isFinite(cited)) {
+    const age = year && new Date().getFullYear() - year < 2 ? 'Práce je čerstvá, z počtu citací se zatím nedá nic vyvozovat.' : extra.rank;
+    facts.push({ title: 'Citace této práce', text: `${cited.toLocaleString('cs')} podle Crossrefu. ${age || ''}`.trim() });
+  }
+  const funders = [...new Set((record.funder || []).map(funder => funder.name).filter(Boolean))].slice(0, 5);
+  if (funders.length) facts.push({ title: 'Financování podle registru', text: funders.join(', ') + '.' });
+  return {
+    facts, journal: journal || '', year: year ? String(year) : '',
+    authors: (record.author || []).map(author => [author.given, author.family].filter(Boolean).join(' ')).filter(Boolean),
+  };
+}
+
 export async function checkPublication(source, fetcher = fetch) {
   const { doi, publishedDoi: directVersion } = source;
   const version = directVersion && directVersion !== doi ? directVersion : '';
-  const result = { notices: [], publishedDoi: version, type: '', status: '' };
+  const result = { notices: [], publishedDoi: version, type: '', status: '', facts: [], authors: [], journal: '', year: '' };
   if (!doi) return { ...result, status: 'Kontrola registrů potřebuje DOI.' };
 
   try {
@@ -63,6 +113,7 @@ export async function checkPublication(source, fetcher = fetch) {
       const published = (crossref.relation?.['is-preprint-of'] || [])
         .find(item => item['id-type'] === 'doi' && doiFrom(item.id) && doiFrom(item.id) !== doi);
       return {
+        ...await crossrefFacts(crossref, doi, fetcher),
         notices: notices.map(notice => ({ type: notice.type || notice.label || 'aktualizace', doi: doiFrom(notice.DOI) })),
         publishedDoi: version || doiFrom(published?.id),
         type: crossref.type || '',
@@ -73,18 +124,14 @@ export async function checkPublication(source, fetcher = fetch) {
     const data = (await recordAt('https://api.datacite.org/dois/' + path, fetcher))?.data?.attributes;
     if (!data) return { ...result, status: 'DOI se v Crossrefu ani DataCite nepodařilo dohledat.' };
     const published = data.relatedIdentifiers?.find(item =>
-      item.relationType === 'IsPreprintOf' && item.relatedIdentifierType === 'DOI'
-      && doiFrom(item.relatedIdentifier) && doiFrom(item.relatedIdentifier) !== doi);
-    // ArXiv značí vydanou verzi vztahem IsVersionOf. Jinde tenhle vztah znamená jen další verzi záznamu.
-    const journal = isArxiv(doi) && !version && data.relatedIdentifiers?.find(item =>
-      item.relationType === 'IsVersionOf' && item.relatedIdentifierType === 'DOI' && doiFrom(item.relatedIdentifier));
+      // ArXiv značí vydanou verzi vztahem IsVersionOf. Jinde tenhle vztah znamená jen další verzi záznamu.
+      (item.relationType === 'IsPreprintOf' || (isArxiv(doi) && item.relationType === 'IsVersionOf'))
+      && item.relatedIdentifierType === 'DOI' && doiFrom(item.relatedIdentifier) && doiFrom(item.relatedIdentifier) !== doi);
     return {
       ...result,
-      notices: journal ? [{ type: 'published_version', doi: doiFrom(journal.relatedIdentifier) }] : [],
       publishedDoi: version || doiFrom(published?.relatedIdentifier),
       type: isArxiv(doi) ? 'Preprint' : data.types?.resourceTypeGeneral || '',
-      status: journal ? 'Shrnutí vychází z preprintu. ArXiv k němu uvádí vydanou verzi, která se může lišit.'
-        : 'DOI je v DataCite. Opravy a stažení u vydavatele zůstávají k ověření.',
+      status: 'DOI je v DataCite. Opravy a stažení u vydavatele zůstávají k ověření.',
     };
   } catch {
     return { ...result, status: 'Registr DOI právě neodpověděl. Stav publikace zůstává k ověření.' };

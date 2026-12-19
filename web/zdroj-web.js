@@ -1,3 +1,4 @@
+import { fromEuropePmc } from './europepmc.mjs';
 import { doiFrom, doiUrl, enoughText, headerDoi, NO_TEXT, publicUrl, validateSource } from './publikace.mjs';
 
 const MAX_FILE = 25 * 1024 * 1024;
@@ -142,7 +143,8 @@ export async function loadWebSource(input, fetcher = fetch) {
   if (!url) throw new Error('Zadej DOI nebo veřejný odkaz začínající na https://.');
   let source;
   try {
-    source = await download(arxivPdf(url) || url, fetcher);
+    const arxiv = arxivPdf(url);
+    source = (!arxiv && await fromEuropePmc(url, fetcher)) || await download(arxiv || url, fetcher);
   } catch (error) {
     if (error.name === 'TimeoutError') throw new Error('Zdroj neodpověděl včas. Stáhni PDF a nahraj ho ze souboru.');
     throw new Error(error instanceof TypeError ? 'Prohlížeč nemohl otevřít odkaz. Stáhni PDF a nahraj ho ze souboru.' : `${NO_TEXT} ${error.message}`);

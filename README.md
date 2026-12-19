@@ -1,6 +1,6 @@
 # Vědci zjistili · paper-to-html
 
-Z vědecké studie vznikne české klikací HTML. Shrnutí obsahuje metodiku, zjištění s doslovnými citacemi, limity a grafy tam, kde má studie srovnatelná data. Výsledný soubor funguje i bez internetu.
+Z vědecké studie vznikne české klikací HTML. Shrnutí obsahuje posouzení, jak moc výsledkům věřit, metodiku, zjištění s doslovnými citacemi, limity a grafy tam, kde má studie srovnatelná data. Výsledný soubor funguje i bez internetu.
 
 ## Web na Netlify
 
@@ -8,9 +8,9 @@ V Netlify zvol **Add new project → Import a Git repository** a vyber [miloscer
 
 Uživatel vloží PDF, soubor TXT nebo Markdown, plný text či veřejný odkaz. Pak zadá vlastní [klíč k OpenRouteru](https://openrouter.ai/keys). Web ho drží v otevřené stránce a používá jen jako autorizaci přímého požadavku na OpenRouter. Neukládá ho do souborů, cookies ani úložiště prohlížeče. Prohlížeč posílá OpenRouteru původní PDF a očíslovaný text pro dohledání citací. OpenRouter čerpá kredit zadaného klíče.
 
-Výchozí model je [Gemini 4 Neon](https://openrouter.ai/google/gemini-4-neon). V nabídce **DOI a model** je také [GPT‑6.2 Sol](https://openrouter.ai/openai/gpt-6.2-sol). Oba dostávají stejné zadání i nastavení. Po zpracování se zobrazí použitý model a cena, pokud ji OpenRouter vrátí.
+Výchozí model je [Gemini 4 Neon](https://openrouter.ai/google/gemini-4-neon). V nabídce **DOI a model** je také [GPT‑6.2 Sol](https://openrouter.ai/openai/gpt-6.2-sol). Oba dostávají stejné zadání i nastavení. Zpracování může trvat několik minut a jde zrušit, odeslaný požadavek ale může OpenRouter naúčtovat. Po zpracování se zobrazí použitý model a cena, pokud ji OpenRouter vrátí.
 
-Odkazy a DOI z arXivu web načte sám jako PDF. Většina vydavatelů ale čtení z cizí stránky nepovoluje. Pak stáhni PDF a vlož ho jako soubor. Skeny potřebují předem doplnit textovou vrstvu. Grafy a tabulky uložené výhradně jako obrázky potřebují textový přepis, pokud z nich má nástroj ověřovat citace a čísla.
+Odkazy a DOI z arXivu web načte sám jako PDF, volně dostupné biomedicínské práce z archivu Europe PMC. Většina vydavatelů ale čtení z cizí stránky nepovoluje. Pak stáhni PDF a vlož ho jako soubor. Skeny potřebují předem doplnit textovou vrstvu. Grafy a tabulky uložené výhradně jako obrázky potřebují textový přepis, pokud z nich má nástroj ověřovat citace a čísla.
 
 ## Místní náhled
 
@@ -38,8 +38,12 @@ Přepínač `--doi` doplní DOI a `--model` změní model. Výstup je ve složce
 
 ## Jak se ověřují zdroje
 
-Pokud má práce DOI, nástroj hledá publikační záznam v Crossrefu nebo DataCite. U evidovaného stažení se zastaví. Na evidovanou opravu odkáže. Když Crossref propojí preprint s vydanou verzí, zkusí zpracovat její plný text. U arXivu zpracuje preprint a na vydanou verzi odkáže.
+Pokud má práce DOI, nástroj hledá publikační záznam v Crossrefu nebo DataCite. U evidovaného stažení se zastaví. Na evidovanou opravu odkáže. Když registr propojí preprint s vydanou verzí, zkusí zpracovat její plný text. Když se nepodaří načíst, zpracuje preprint a na vydanou verzi odkáže.
 
-Nástroj používá [metodiku paper-to-html](metodika.md) z AI-knihovny. Citace vyhledává v textu a kontroluje v nich výskyt čísel spojených s tvrzením. Když některá hlavní část nemá ověřitelný doklad, HTML označí shrnutí jako částečné. Ke zpracování je potřeba plný text a alespoň jeden zdrojově doložený hlavní blok. Význam tvrzení, překlady a interpretaci tabulek je před zveřejněním potřeba posoudit přímo proti studii.
+Část „Jak moc tomu věřit“ má dva zdroje. Údaje o časopisu, citovanosti a financování pocházejí z Crossrefu a OpenAlexu. Typ studie, vzorek, zkreslení, předregistraci, data a střet zájmů posuzuje model a každý soud musí doložit citací ze studie. Souhrnné skóre nástroj záměrně nedává.
+
+Těmto službám a Europe PMC nástroj posílá jen DOI nebo číslo článku, plný text dostane pouze OpenRouter.
+
+Zadání pro model je v souboru [zadani.mjs](zadani.mjs). Vychází z [metodiky paper-to-html](metodika.md), která sama se už modelu neposílá. Citace vyhledává v textu a kontroluje v nich výskyt čísel spojených s tvrzením. Když některá hlavní část nemá ověřitelný doklad, HTML označí shrnutí jako částečné. Ke zpracování je potřeba plný text a alespoň jeden zdrojově doložený hlavní blok. Význam tvrzení, překlady a interpretaci tabulek je před zveřejněním potřeba posoudit přímo proti studii.
 
 `npm test` sestaví web a spustí testy se simulovaným OpenRouterem bez klíče a kreditu.

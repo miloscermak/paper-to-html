@@ -5,7 +5,7 @@ function escape(text) {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char]);
 }
-const prose = text => escape(String(text ?? '').replaceAll('—', '–'));
+const prose = text => escape(String(text ?? '').replaceAll('—', '–').replace(/(^|[\s(])-(?=\d)/g, '$1−'));
 const paragraph = text => `<p>${prose(text)}</p>`;
 const external = url => `href="${escape(url)}" target="_blank" rel="noopener noreferrer"`;
 const noticeNames = {
@@ -54,21 +54,38 @@ function graph(chart) {
     <details${canDraw ? '' : ' open'}><summary>Hodnoty a zdroje</summary>${table}</details></figure>`;
 }
 
-function kpis(charts) {
-  const indicators = charts.flatMap((chart, index) => chart.points.map(point => ({ ...point, unit: chart.unit, id: index + 1 })));
-  if (!indicators.length) return '';
-  return `<div class="kpis">${indicators.slice(0, 4).map(item => `<a href="#graf-${item.id}">
-    <span class="kpi-value">${prose(formatNumber.format(item.value) + (item.unit ? ' ' + item.unit : ''))}</span>
-    <span class="kpi-label">${prose(item.label)}</span></a>`).join('')}</div>`;
+function kpis(numbers) {
+  if (!numbers.length) return '';
+  return `<div class="kpis">${numbers.map(item => `<div><p class="kpi-value">${prose(item.value)}</p>
+    <p class="kpi-label">${prose(item.label)}</p>${citations(item.citations)}</div>`).join('')}</div>`;
+}
+
+const marks = { 'silná stránka': 'plus', slabina: 'minus' };
+function trust(study, publication) {
+  const aspects = study.appraisal.map(item => `<li><h3>${prose(item.aspect)}
+    <span class="verdict ${marks[item.verdict] || ''}">${prose(item.verdict)}</span></h3>${card(item)}</li>`).join('');
+  const facts = publication.facts?.length ? `<h3>Co říkají registry</h3><dl>${publication.facts.map(fact =>
+    `<div><dt>${prose(fact.title)}</dt><dd>${prose(fact.text)}</dd></div>`).join('')}</dl>` : '';
+  return (study.bottomLine ? `<p class="bottom-line">${prose(study.bottomLine)}</p>` : '')
+    + (aspects ? `<ul class="appraisal">${aspects}</ul><p class="meta">Posouzení připravila AI podle textu studie. Odbornou recenzi nenahrazuje.</p>` : '') + facts;
+}
+
+function publicationKind(publication, study) {
+  if (/^(?:posted-content|preprint)$/i.test(publication.type) || (!publication.type && study.isPreprint)) return 'Preprint, zatím bez doložené recenze';
+  return { 'journal-article': 'Článek v odborném časopise', 'proceedings-article': 'Konferenční příspěvek',
+    'book-chapter': 'Kapitola v knize', dissertation: 'Disertační práce' }[publication.type] || 'Stav publikace neověřen';
 }
 
 export function renderPage(study, source, publication, { css, script, model }) {
   const url = publicUrl(source.doi ? doiUrl(source.doi) : source.url);
   const title = prose(study.originalTitle);
   const sourceTitle = url ? `<a ${external(url)}>${title || 'Odkaz na studii'}</a>` : title;
-  const authors = study.authors.join(', ');
-  const metadata = [authors, study.publication, study.date].filter(Boolean).join(' · ');
-  const bibliography = [prose(authors), sourceTitle, prose([study.publication, study.date].filter(Boolean).join(', ')),
+  const names = study.authors.length ? study.authors : publication.authors || [];
+  const authors = names.length > 12 ? `${names.slice(0, 10).join(', ')} a další` : names.join(', ');
+  const journal = publication.journal || study.publication;
+  const date = study.date || publication.year;
+  const metadata = [authors, journal, date].filter(Boolean).join(' · ');
+  const bibliography = [prose(authors), sourceTitle, prose([journal, date].filter(Boolean).join(', ')),
     source.doi ? 'DOI ' + prose(source.doi) : ''].filter(Boolean).join('. ');
   const noticeLinks = publication.notices.map(notice => {
     const label = prose(noticeNames[notice.type.toLowerCase().replace(/[\s-]/g, '_')] || notice.type);
@@ -76,10 +93,12 @@ export function renderPage(study, source, publication, { css, script, model }) {
   });
   const status = [prose(publication.status), noticeLinks.join(', '),
     publication.usedPublished ? 'Zpracována vydaná verze, kterou registr propojuje s preprintem.' : ''].filter(Boolean).join(' ');
-  const kind = /^(?:posted-content|preprint)$/i.test(publication.type) ? 'preprint' : study.publicationKind;
+  const kind = publicationKind(publication, study);
+  const concern = publication.notices.some(notice => /concern/i.test(notice.type));
   const sections = [];
   const section = (id, title, content) => { if (content) sections.push({ id, title, content }); };
 
+  section('duvera', 'Jak moc tomu věřit', trust(study, publication));
   const context = study.background.length ? `<div class="split">${study.background.map(item =>
     `<article><h3>${prose(item.title)}</h3>${card(item)}</article>`).join('')}</div>` : '';
   section('kontext', 'Jádro a kontext', context + study.terms.map(item => details(item, 'pojmy')).join(''));
@@ -126,8 +145,8 @@ ${study.originalTitle ? '' : '<p class="meta">Název studie se nepodařilo ově�
 ${metadata ? `<p class="meta">${prose(metadata)}</p>` : ''}
 ${study.institutions.length ? `<p class="meta">${prose(study.institutions.join(' · '))}</p>` : ''}
 </div>
-${status ? `<p class="status">${status}</p>` : ''}
-${kpis(study.charts)}
+${status ? `<p class="status${concern ? ' warning' : ''}">${status}</p>` : ''}
+${kpis(study.keyNumbers)}
 </header>
 ${sections.map(({ id, title, content }) =>
     `<section class="${id === 'glosa' ? 'editorial' : 'section'}" id="${id}"><h2>${title}</h2>${content}</section>`

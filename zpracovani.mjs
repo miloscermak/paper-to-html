@@ -7,6 +7,8 @@ export function fileName(title) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 90).replace(/-+$/, '') || 'studie';
 }
 
+const textLength = source => source.parts.reduce((size, part) => size + part.text.length, 0);
+
 export async function summarizeSource(input, {
   doi, model = DEFAULT_MODEL, apiKey, loadSource, assets, fetcher = fetch, log = () => {},
 }) {
@@ -19,29 +21,35 @@ export async function summarizeSource(input, {
   log('Ověřuji publikační záznam…');
   let publication = await checkPublication(source, fetcher);
 
-  function assertNotRetracted() {
-    const retraction = publication.notices.find(notice => /retract|withdraw|removal/i.test(notice.type));
+  function assertNotRetracted({ notices }) {
+    const retraction = notices.find(notice => /retract|withdraw|removal/i.test(notice.type));
     if (retraction) {
       throw new Error('Registr eviduje stažení studie.' + (retraction.doi ? ' Oznámení ' + doiUrl(retraction.doi) : ''));
     }
   }
 
-  assertNotRetracted();
+  assertNotRetracted(publication);
   if (publication.publishedDoi) {
     const publishedUrl = doiUrl(publication.publishedDoi);
     log(`Registr uvádí vydanou verzi ${publishedUrl}. Načítám její text…`);
+    const published = await checkPublication({ doi: publication.publishedDoi }, fetcher);
+    assertNotRetracted(published);
     try {
-      const published = await loadSource(publishedUrl, fetcher);
-      source = { ...published, doi: publication.publishedDoi };
+      const version = await loadSource(publishedUrl, fetcher);
+      // Stránka za paywallem mívá jen abstrakt. Výrazně kratší text preprint nenahradí.
+      if (textLength(version) < textLength(source) / 2) throw new Error('Vydaná verze není celá.');
+      source = { ...version, doi: publication.publishedDoi };
+      publication = { ...published, usedPublished: true };
     } catch {
-      throw new Error(`Vydaná verze je na ${publishedUrl}, celý text se nepodařilo načíst. Použij její PDF.`);
+      // Text vydané verze bývá za paywallem. Lepší je preprint s přiznáním než nic.
+      publication = { ...publication, type: 'Preprint',
+        status: 'Shrnutí vychází z preprintu. Vydanou verzi se nepodařilo načíst a může se lišit.',
+        notices: [...publication.notices, { type: 'published_version', doi: publication.publishedDoi }] };
     }
-    publication = { ...await checkPublication(source, fetcher), usedPublished: true };
-    assertNotRetracted();
   }
 
-  log(`Zpracovávám studii přes ${model}…`);
-  const { study, usage } = await requestStudy({ source, publication, methodology: assets.methodology, model, apiKey, fetcher });
+  log(`Studii čte ${model}. Může to trvat několik minut…`);
+  const { study, usage } = await requestStudy({ source, publication, model, apiKey, fetcher });
   const verified = verifyStudy(study, source);
   return { html: renderPage(verified, source, publication, { ...assets, model }), study: verified, usage };
 }
