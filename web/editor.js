@@ -88,8 +88,7 @@ form.addEventListener('submit', async event => {
     report('HTML je připravené ke stažení.');
     heading.focus();
   } catch (error) {
-    const message = error.name === 'TimeoutError' ? 'Zpracování trvalo příliš dlouho. Zkus to znovu.' : error.message;
-    report(message, true);
+    report(error.message, true);
   } finally {
     submit.disabled = false;
   }

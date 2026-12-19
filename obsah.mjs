@@ -49,9 +49,9 @@ Původní název opiš v jazyce plného textu. Vynech horní index poznámky u n
 Napiš stručný český redakční titulek a úvod ve dvou až třech větách. Piš srozumitelně pro vzdělaného čtenáře mimo obor. Používej konkrétní příklady, krátké odstavce a české uvozovky. Bez dlouhé pomlčky a bez značek Markdown či HTML.
 U každého faktického bloku (lead, background, method, methodDetail, findings, authorLimits) vyžaduj 1 až 3 krátké citace. Citace musí být přímo z příslušné části plného textu, zejména u findings ber důkazy z výsledků či analýzy. Abstrakt a seznam literatury se pro důkazy o výsledcích nepoužívají.
 Citace obsahuje číslo části part, ověřitelný název tabulky nebo oddílu locator, případně prázdný locator. Excerpt je jediný souvislý úryvek ze stejné části, ideálně 5 až 25 slov, nejvýše 350 znaků. Ponech původní jazyk, slova, čísla a interpunkci beze změn. Nepřidávej výpustku. Mezery na hranicích řádků můžeš spojit. Přidej věrný český překlad.
-Každé číslo v českém faktickém bloku musí mít stejnou hodnotu v jeho citacích. V headline čísla jen s důkazem v citacích lead. Na každé číslo vyber úryvek se stejnou hodnotou a příslušnou jednotkou i kontextem.
+Každé číslo v českém faktickém bloku musí mít stejnou hodnotu v jeho citacích. V headline čísla jen s důkazem v citacích lead. V českém textu piš desetinnou čárku a tisíce odděluj mezerou. Na každé číslo vyber úryvek se stejnou hodnotou a příslušnou jednotkou i kontextem.
 Background má podle zdroje obsahovat až dva krátké bloky o dosavadním poznání a přínosu práce. Method má obvykle 3 až 4 kroky. Findings má obvykle 3 až 5 zjištění. Vysvětli nejvýše 4 pojmy.
-Pro jeden až tři grafy vyber jen přímo doložená, vzájemně srovnatelná data. Každý bod má jednu hodnotu value jako číslo v textu bez jednotky, bez oddělovače tisíců a s desetinnou tečkou. Unit je jednotka celé řady, label uvádí skupinu. Každý bod dolož úryvkem s hodnotou, kontextem a jednotkou. Poměry, intervaly, skóre i procenta rozlišuj. Vynech grafy, pokud by jejich sestavení vyžadovalo výpočet, odhad nebo nesrovnatelné řady. Poznámka ke grafu nemá obsahovat čísla.
+Pro jeden až tři grafy vyber jen přímo doložená, vzájemně srovnatelná data. Každý bod má jednu hodnotu value jako číslo v textu bez jednotky, bez oddělovače tisíců a s desetinnou tečkou. Unit je jednotka celé řady, label uvádí skupinu. Každý bod dolož úryvkem s hodnotou, kontextem a jednotkou. Poměry, intervaly, skóre i procenta rozlišuj. Vynech grafy, pokud by jejich sestavení vyžadovalo výpočet, odhad nebo nesrovnatelné řady. Název, jednotka a poznámka grafu nemají obsahovat čísla, která chybí v citacích jeho bodů.
 Limity, které popisují autoři, dolož citacemi. Vnější limity označ jako redakční úvahy, važ je na design práce a přidej citaci, pokud to jde. Glosa, vnější limity, pojmy, dopady a otázky nepřidávají nová fakta ani údaje.
 Maximálně tři perspektivy využití a tři otázky. Pokud se pro konkrétní studii některá sekce nehodí, vrať prázdné pole. Při nejistotě zkrať výstup.
 `;
@@ -96,36 +96,47 @@ function providerError(status) {
   }
 }
 
+function connectionError(error) {
+  if (error.name === 'TimeoutError') return new Error('Model neodpověděl do deseti minut. Zkus to znovu.');
+  if (error instanceof TypeError) return new Error('Spojení s OpenRouterem selhalo. Zkontroluj připojení a zkus to znovu.');
+  return error;
+}
+
 export async function requestStudy({ source, publication, methodology, model, apiKey, fetcher = fetch }) {
   const text = JSON.stringify({ registeredType: publication.type, parts: source.parts });
   const content = source.pdf ? [{ type: 'text', text }, await originalPdfPart(source.pdf)] : text;
-  const response = await fetcher('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
-    credentials: 'omit',
-    redirect: 'error',
-    signal: AbortSignal.timeout(600_000),
-    body: JSON.stringify({
-      model,
-      reasoning: { effort: 'high', exclude: true },
-      max_tokens: MAX_OUTPUT_TOKENS,
-      provider: { require_parameters: true },
-      ...(source.pdf ? { plugins: [{ id: 'file-parser', pdf: { engine: 'native' } }] } : {}),
-      messages: [
-        { role: 'system', content: methodology + '\n' + formatInstructions },
-        { role: 'user', content },
-      ],
-      response_format: {
-        type: 'json_schema',
-        json_schema: { name: 'study_summary', strict: true, schema: studySchema },
-      },
-    }),
-  });
+  let response;
+  try {
+    response = await fetcher('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout(600_000),
+      body: JSON.stringify({
+        model,
+        reasoning: { effort: 'high', exclude: true },
+        max_tokens: MAX_OUTPUT_TOKENS,
+        provider: { require_parameters: true },
+        ...(source.pdf ? { plugins: [{ id: 'file-parser', pdf: { engine: 'native' } }] } : {}),
+        messages: [
+          { role: 'system', content: methodology + '\n' + formatInstructions },
+          { role: 'user', content },
+        ],
+        response_format: {
+          type: 'json_schema',
+          json_schema: { name: 'study_summary', strict: true, schema: studySchema },
+        },
+      }),
+    });
+  } catch (error) {
+    throw connectionError(error);
+  }
   let payload;
   try {
     payload = await response.json();
   } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
+    if (!(error instanceof SyntaxError)) throw connectionError(error);
     if (response.ok) throw new Error('OpenRouter poslal nečitelnou odpověď.');
   }
 
@@ -158,32 +169,42 @@ export async function requestStudy({ source, publication, methodology, model, ap
   return { study, usage: payload.usage };
 }
 
+// Sazba a model píšou uvozovky, pomlčky a slitky různě. Při hledání citace na tom nezáleží.
+const plainTypography = text => text.replace(/[‘’‚‛`´]/gu, "'").replace(/[“”„‟«»]/gu, '"')
+  .replace(/[‐‑‒–—−]/gu, '-').replace(/[\ufb00-\ufb06]/gu, ligature => ligature.normalize('NFKC'));
 const compact = text => text.normalize('NFC').replace(/\s+/gu, ' ').trim();
 const lineHyphen = /(\p{L})[-\u00ad\u2010\u2011][ \t]*\r?\n[ \t]*(?=\p{L})/gu;
 
 function citationForms(text) {
   // Zlomené slovo může být po spojení řádků se spojovníkem i bez něj.
   const forms = [text, text.replace(lineHyphen, '$1-'), text.replace(lineHyphen, '$1')];
-  return new Set(forms.map(form => compact(form.replace(/\u00ad/gu, '').replace(/[‐‑]/gu, '-'))));
+  return new Set(forms.map(form => compact(plainTypography(form.replace(/\u00ad/gu, '')))));
 }
 
-const numberPattern = /[+−-]?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)|\d+)(?:[,.]\d+)?(?:[eE][+−-]?\d+)?(?:\s*(?:%|procent\p{L}*|percent\p{L}*))?/giu;
+// Spojovník za číslicí, písmenem nebo procentem je rozsah či součást názvu (18-65, GPT-4), ne minus.
+const numberPattern = new RegExp([
+  /(?:(?<![\p{L}\d%])[+−-])?/,
+  // Tisíce oddělené mezerou, tisíce oddělené anglickou čárkou, prosté číslo, nebo zápis .05 bez nuly.
+  /(?:\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3})+(?!\d)|[1-9]\d{0,2}(?:,\d{3})+(?!\d)|\d+|(?<![\p{L}\d)])(?=\.\d))/,
+  /(?:[,.]\d+)?(?:e[+−-]?\d+)?(?:\s*(?:%|procent\p{L}*|per\s?cent\p{L}*))?/,
+].map(part => part.source).join(''), 'giu');
 
 function numbers(text) {
-  return [...text.matchAll(numberPattern)].map(([token]) => {
-    const unit = /[%a-z\p{L}]/iu.test(token.replace(/[eE][+−-]?\d+/, '')) ? '%' : '';
-    const digits = token.match(/^[+−-]?[\d \u00a0\u202f,.]+(?:[eE][+−-]?\d+)?/)[0];
-    return Number(digits.replace(/\s/gu, '').replace('−', '-').replace(',', '.')) + unit;
+  return [...text.matchAll(numberPattern)].map(match => {
+    const [token] = match;
+    const unit = /[%\p{L}]/u.test(token.replace(/e[+−-]?\d+/i, '')) ? '%' : '';
+    const digits = token.match(/^[+−-]?[\d\s,.]+(?:e[+−-]?\d+)?/iu)[0].replace(/\s/gu, '').replace('−', '-');
+    const decimal = Number(digits.replace(',', '.')) + unit;
+    const grouped = /^[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/.test(digits) ? Number(digits.replaceAll(',', '')) + unit : '';
+    // Zápis 1,234 je česky desetinné číslo, anglicky tisíce. U 28,000 nebo 1,234,567 pochyby nejsou.
+    const ambiguous = /^[+-]?\d+,(?!000)\d{3}$/.test(digits);
+    const values = !grouped ? [decimal] : ambiguous ? [decimal, grouped] : [grouped];
+    return { values, inName: /\p{L}[-‐‑–]?$/u.test(text.slice(0, match.index)) };
   });
 }
 
-function backedBy(text, citations) {
-  const fromSource = new Set(citations.flatMap(citation => numbers(citation.excerpt)));
-  return numbers(text).every(number => fromSource.has(number));
-}
-
 const excluded = /^(?:abstract|abstrakt|souhrn|zhrnutie|summary|references|literatura|bibliography|citations)\s*[:.]?$/iu;
-const sectionHeading = /^[ \t]*(?:\d+\.?[ \t]+)?(abstract|abstrakt|souhrn|zhrnutie|references|literatura|bibliography|introduction|úvod|methods?|metod\p{L}*|results?|výsledky|discussion|diskus[ei]|conclusions?|závěr)\b[ \t]*(?=[:.\n]|$)/gimu;
+const sectionHeading = /^[ \t]*(?:(?:\d+|[ivx]+)\.?[ \t]+)?(abstract|abstrakt|souhrn|zhrnutie|references|literatura|bibliography|introduction|úvod|(?:(?:materials?|patients|participants)[ \t]+and[ \t]+)?methods?|metod\p{L}*|results?(?:[ \t]+and[ \t]+discussion)?|výsledky|discussion|diskus[ei]|conclusions?|závěr)\b[ \t]*(?=[:.\n]|$)/gimu;
 
 function articleBody(part) {
   if (excluded.test(part.label.trim())) return [];
@@ -205,6 +226,13 @@ export function verifyStudy(study, source) {
     body: articleBody(part).flatMap(segment => [...citationForms(segment)]),
   }]));
   let omitted = 0;
+  const mentioned = new Set(source.parts.flatMap(part => numbers(part.text)).flatMap(number => number.values));
+  function backedBy(text, citations) {
+    const cited = new Set(citations.flatMap(citation => numbers(citation.excerpt)).flatMap(number => number.values));
+    // Číslo v názvu (CO2, GPT-4) není údaj. Stačí, že ho studie někde uvádí.
+    return numbers(text).every(({ values: [value], inName }) => (inName ? mentioned : cited).has(value));
+  }
+
   function verifiedCitations(items, result = false) {
     return items.flatMap(item => {
       const excerpt = compact(item.excerpt);
@@ -247,32 +275,44 @@ export function verifyStudy(study, source) {
     });
   }
 
-  const inSource = value => value.trim() && [...parts.values()].some(part => part.text.includes(compact(value)));
-  // Časopisy někdy sázejí titulky malými písmeny, i když bibliografický záznam začíná velkým.
-  const title = compact(study.originalTitle);
-  const titleKey = title.toLowerCase();
-  const originalTitle = titleKey && [...parts.values()].some(part => part.text.toLowerCase().includes(titleKey)) ? title : '';
+  // Časopisy někdy sázejí titulky a jména jinou velikostí písmen než bibliografický záznam.
+  const searchable = [...parts.values()].map(part => plainTypography(part.text).toLowerCase());
+  const inSource = value => {
+    const key = compact(plainTypography(value)).toLowerCase();
+    return key && searchable.some(text => text.includes(key));
+  };
+  const originalTitle = inSource(study.originalTitle) ? compact(study.originalTitle) : '';
   const lead = grounded([study.lead], 1, true)[0] || null;
   const findings = grounded(study.findings, 5, true);
   const method = grounded(study.method, 4);
   const methodDetail = grounded(study.methodDetail, 4);
 
-  const cleanNotes = (items, maximum) => items.slice(0, maximum).filter(item =>
-    item.title.trim() && item.text.trim() && backedBy(`${item.title} ${item.text}`, []));
+  const cleanNotes = (items, maximum) => items.slice(0, maximum).filter(item => {
+    if (!item.title.trim() || !item.text.trim()) return false;
+    const clean = backedBy(`${item.title} ${item.text}`, []);
+    if (!clean) omitted++;
+    return clean;
+  });
 
   const charts = study.charts.slice(0, 3).flatMap(chart => {
     const points = chart.points.slice(0, 12).flatMap(point => {
       const citations = verifiedCitations(point.citations, true);
       if (!/^[+-]?\d+(?:\.\d+)?$/.test(point.value) || !Number.isFinite(Number(point.value))
-          || !citations.length || !backedBy(`${point.value}${chart.unit === '%' ? ' %' : ''} ${point.label}`, citations)) {
+          || !citations.length || !backedBy(`${point.value}${/%|procent/i.test(chart.unit) ? ' %' : ''} ${point.label}`, citations)) {
         omitted++;
         return [];
       }
       return [{ label: point.label, value: Number(point.value), citations }];
     });
-    return points.length >= 2 && backedBy(`${chart.title} ${chart.unit} ${chart.note}`, [])
-      ? [{ ...chart, points }] : [];
+    if (points.length < 2) return [];
+    if (!backedBy(`${chart.title} ${chart.unit} ${chart.note}`, points.flatMap(point => point.citations))) {
+      omitted++;
+      return [];
+    }
+    return [{ ...chart, points }];
   });
+  const editorial = backedBy(study.editorial, []) ? study.editorial.trim() : '';
+  if (!editorial && study.editorial.trim()) omitted++;
 
   if (!lead && !findings.length && !method.length && !methodDetail.length && !charts.length) {
     throw new Error('Model nevrátil ověřitelný doklad k hlavním částem studie. Shrnutí se nepodařilo sestavit.');
@@ -300,7 +340,7 @@ export function verifyStudy(study, source) {
     findings,
     authorLimits: grounded(study.authorLimits, 6),
     outsideLimits: cleanNotes(study.outsideLimits, 4).map(item => ({ ...item, citations: verifiedCitations(item.citations) })),
-    editorial: backedBy(study.editorial, []) ? study.editorial.trim() : '',
+    editorial,
     impacts: cleanNotes(study.impacts, 3),
     questions: cleanNotes(study.questions, 3),
     missingSections,
