@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { DEFAULT_MODEL, MAX_OUTPUT_TOKENS, requestStudy, verifyStudy } from '../obsah.mjs';
 import { summarize } from '../sumarizuj.mjs';
+import { checkPublication, headerDoi } from '../publikace.mjs';
 import { renderPage } from '../stranka.mjs';
 import { loadSource } from '../zdroj.mjs';
 
@@ -90,7 +91,7 @@ test('neověřený název i nedoložený titulek vynechá, doložené shrnutí z
   assert.equal(verified.originalTitle, '');
   assert.match(html, /<h1>Shrnutí studie<\/h1>/);
   assert.match(html, /Název studie se nepodařilo ověřit/);
-  assert.match(html, /<a href="https:\/\/example.test\/paper">Odkaz na studii<\/a>/);
+  assert.match(html, /<a href="https:\/\/example.test\/paper"[^>]*>Odkaz na studii<\/a>/);
   assert.match(html, /Doma dalo přednost oknu 28 čtenářů/);
   assert.doesNotMatch(html, /A Different Study Title|999 čtenářích/);
 });
@@ -281,4 +282,92 @@ test('z HTML vydavatele čte článek a přeskočí skrytý text', async () => {
   assert.equal(source.doi, '10.5555/demo');
   assert.match(source.parts[1].text, /At home, 28 readers/);
   assert.doesNotMatch(source.parts[1].text, /SECRET/);
+});
+
+// Ověří jediné zjištění proti větě ve výsledcích studie.
+function findingPasses(text, excerpt, sourceSentence = excerpt, before = 'Results\n') {
+  const study = example();
+  const citations = [{ part: 1, locator: '', excerpt, translation: '' }];
+  study.lead = { text: 'Úvod bez čísel.', citations };
+  study.findings = [{ title: '', text, citations }];
+  Object.assign(study, { background: [], method: [], charts: [] });
+  try {
+    return verifyStudy(study, { parts: [{ id: 1, label: 'Plný text', text: before + sourceSentence }] }).findings.length === 1;
+  } catch {
+    return false;
+  }
+}
+
+test('pozná stejné číslo v anglickém a českém zápisu', () => {
+  const same = [
+    ['Zapojilo se 12 345 lidí.', 'We enrolled 12,345 participants.'],
+    ['Databáze má 1 234 567 záznamů.', 'The database holds 1,234,567 records.'],
+    ['Hodnota p byla pod 0,001.', 'The effect was significant (p < .001).'],
+    ['Korelace byla −0,32.', 'The correlation was weak (r = -.32).'],
+    ['Lidé ve věku 18 až 65 let.', 'Adults aged 18-65 years were eligible.'],
+    ['Souhlasilo 28 % lidí.', 'Overall, 28 per cent of people agreed.'],
+    ['Průměr byl 3,5 bodu.', 'The mean score was 3.5 points.'],
+  ];
+  for (const [text, excerpt] of same) assert.ok(findingPasses(text, excerpt), text);
+
+  const different = [
+    ['Zapojilo se 28 lidí.', 'We enrolled 28,000 participants.'],
+    ['Zapojilo se 12 346 lidí.', 'We enrolled 12,345 participants.'],
+    ['Hodnota p byla pod 0,01.', 'The effect was significant (p < .001).'],
+    ['Korelace byla 0,32.', 'The correlation was weak (r = -.32).'],
+    ['Souhlasilo 28 % lidí.', 'Overall, 28 of the invited people agreed.'],
+  ];
+  for (const [text, excerpt] of different) assert.ok(!findingPasses(text, excerpt), text);
+});
+
+test('citaci najde i přes jinou sazbu a pod složeným nadpisem výsledků', () => {
+  const plain = "The participants' first scores didn't change.";
+  assert.ok(findingPasses('Skóre zůstalo stejné.', plain, 'The participants’ ﬁrst scores didn’t change.'));
+  const headings = 'Abstract\nWe study reading.\nMaterials and Methods\nWe asked people.\n';
+  assert.ok(findingPasses('Skóre zůstalo stejné.', plain, plain, headings + 'Results and Discussion\n'));
+  assert.ok(findingPasses('Skóre zůstalo stejné.', plain, plain, 'Abstract\nWe study reading.\nIV. RESULTS\n'));
+});
+
+test('graf snese slovní jednotku procent a doložené číslo v názvu, vynechané bloky spočítá', () => {
+  const study = example();
+  const a = 'In group A 28% agreed after 12 weeks.';
+  const b = 'In group B 18% agreed after 12 weeks.';
+  const point = (label, value, excerpt) => ({ label, value, citations: [{ part: 1, locator: '', excerpt, translation: '' }] });
+  const chart = title => ({ title, unit: '% účastníků', note: '', points: [point('A', '28', a), point('B', '18', b)] });
+  study.charts = [chart('Souhlas po 12 týdnech'), chart('Souhlas po 13 týdnech')];
+  study.editorial = 'V roce 1850 by se tomu divili.';
+  study.authors = ['ALEX REED'];
+  const verified = verifyStudy(study, { parts: [{ ...parts[0], text: sourceText.replace(result, `${result} ${a} ${b}`) }] });
+  assert.deepEqual(verified.charts.map(item => item.title), ['Souhlas po 12 týdnech']);
+  assert.equal(verified.editorial, '');
+  assert.equal(verified.omitted, 2);
+  assert.deepEqual(verified.authors, ['ALEX REED']);
+});
+
+test('najde DOI bez dvojtečky a u arXivu přizná preprint i odkaz na vydanou verzi', async () => {
+  assert.equal(headerDoi('Title\nDOI 10.1007/s10734-012-9999-1\nAbstract'), '10.1007/s10734-012-9999-1');
+  const publication = await checkPublication({ doi: '10.48550/arxiv.2006.10256' }, async url =>
+    url.includes('crossref') ? new Response('', { status: 404 }) : Response.json({ data: { attributes: {
+      types: { resourceTypeGeneral: 'Text' },
+      relatedIdentifiers: [{ relationType: 'IsVersionOf', relatedIdentifierType: 'DOI', relatedIdentifier: '10.5555/vydano' }],
+    } } }));
+  assert.equal(publication.publishedDoi, '');
+  const study = { ...example(), publicationKind: 'recenzovaná studie' };
+  const html = renderPage(verifyStudy(study, { parts }), {}, publication, { css: '', script: '' });
+  assert.match(html, /<p class="meta">preprint<\/p>/);
+  assert.match(html, /href="https:\/\/doi.org\/10\.5555\/vydano"[^>]*>vydaná verze/);
+  assert.doesNotMatch(html, /recenzovaná studie/);
+});
+
+test('web načte arXiv přes PDF, které prohlížeč smí stáhnout', async () => {
+  const { loadWebSource } = await import('../_site/zdroj-web.js');
+  for (const input of ['https://arxiv.org/abs/1706.03762v5', '10.48550/arXiv.1706.03762v5']) {
+    const calls = [];
+    const source = await loadWebSource(input, async url => {
+      calls.push(url);
+      return new Response(sourceText.replace('DOI: 10.5555/demo', ''), { headers: { 'content-type': 'text/plain' } });
+    });
+    assert.deepEqual(calls.map(url => url.toLowerCase()), ['https://arxiv.org/pdf/1706.03762v5']);
+    assert.match(source.parts[0].text, /28 readers/);
+  }
 });

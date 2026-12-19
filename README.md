@@ -10,7 +10,7 @@ Uživatel vloží PDF, soubor TXT nebo Markdown, plný text či veřejný odkaz.
 
 Výchozí model je [Gemini 4 Neon](https://openrouter.ai/google/gemini-4-neon). V nabídce **DOI a model** je také [GPT‑6.2 Sol](https://openrouter.ai/openai/gpt-6.2-sol). Oba dostávají stejné zadání i nastavení. Po zpracování se zobrazí použitý model a cena, pokud ji OpenRouter vrátí.
 
-Některé weby vydavatelů nepovolují přímé načtení z jiné stránky. Pak stáhni PDF a vlož ho jako soubor. Skeny potřebují předem doplnit textovou vrstvu. Grafy a tabulky uložené výhradně jako obrázky potřebují textový přepis, pokud z nich má nástroj ověřovat citace a čísla.
+Odkazy a DOI z arXivu web načte sám jako PDF. Většina vydavatelů ale čtení z cizí stránky nepovoluje. Pak stáhni PDF a vlož ho jako soubor. Skeny potřebují předem doplnit textovou vrstvu. Grafy a tabulky uložené výhradně jako obrázky potřebují textový přepis, pokud z nich má nástroj ověřovat citace a čísla.
 
 ## Místní náhled
 
@@ -38,8 +38,8 @@ Přepínač `--doi` doplní DOI a `--model` změní model. Výstup je ve složce
 
 ## Jak se ověřují zdroje
 
-Pokud má práce DOI, nástroj hledá publikační záznam v Crossrefu nebo DataCite. U evidovaného stažení se zastaví. Na evidovanou opravu odkáže. Když najde vydanou verzi preprintu, zkusí zpracovat její plný text.
+Pokud má práce DOI, nástroj hledá publikační záznam v Crossrefu nebo DataCite. U evidovaného stažení se zastaví. Na evidovanou opravu odkáže. Když Crossref propojí preprint s vydanou verzí, zkusí zpracovat její plný text. U arXivu zpracuje preprint a na vydanou verzi odkáže.
 
 Nástroj používá [metodiku paper-to-html](metodika.md) z AI-knihovny. Citace vyhledává v textu a kontroluje v nich výskyt čísel spojených s tvrzením. Když některá hlavní část nemá ověřitelný doklad, HTML označí shrnutí jako částečné. Ke zpracování je potřeba plný text a alespoň jeden zdrojově doložený hlavní blok. Význam tvrzení, překlady a interpretaci tabulek je před zveřejněním potřeba posoudit přímo proti studii.
 
-`npm test` spouští testy se simulovaným OpenRouterem bez klíče a kreditu.
+`npm test` sestaví web a spustí testy se simulovaným OpenRouterem bez klíče a kreditu.
