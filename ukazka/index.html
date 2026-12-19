@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jazykové modely mohou o uživateli říkat něco jiného, než jak s ním jednají</title>
+<meta name="description" content="Ukázka z nástroje paper-to-html: shrnutí preprintu o tom, jak jazykové modely zacházejí s tím, co vědí o uživateli.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://userpersonas.inspiruj.se/">
+<meta property="og:title" content="Jazykové modely mohou o uživateli říkat něco jiného, než jak s ním jednají">
+<meta property="og:description" content="Ukázka z nástroje paper-to-html: shrnutí preprintu o tom, jak jazykové modely zacházejí s tím, co vědí o uživateli.">
+<style>:root {
+  color-scheme: light;
+  --paper: #fff;
+  --ink: #141414;
+  --muted: #5c6470;
+  --blue: #1d4ed8;
+  --line: #e5e7eb;
+  --red: #b91c1c;
+  --green: #15803d;
+  --panel: #f7f8fa;
+  --warm: #faf9f6;
+  --serif: Georgia, "Iowan Old Style", serif;
+  --sans: system-ui, sans-serif;
+  --mono: ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 7rem; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1.12rem/1.65 var(--serif); }
+a { color: var(--blue); text-underline-offset: .16em; }
+button, summary { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+.wrap { width: min(780px, calc(100% - 2.5rem)); margin-inline: auto; }
+.topbar { position: sticky; inset-block-start: 0; z-index: 2; border-bottom: 1px solid var(--line); background: var(--paper); }
+.topbar .wrap { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1.2rem; padding-block: .55rem; }
+.brand { color: var(--ink); font: bold 1.12rem/1.3 var(--serif); text-decoration: none; }
+.topbar nav { display: flex; flex-wrap: wrap; gap: .18rem .9rem; font: .79rem/1.4 var(--sans); }
+.topbar nav a { color: var(--muted); text-decoration: none; }
+.topbar nav a:hover { color: var(--blue); text-decoration: underline; }
+progress { display: block; width: 100%; height: 2px; border: 0; background: transparent; appearance: none; }
+progress::-webkit-progress-bar { background: transparent; }
+progress::-webkit-progress-value { background: var(--blue); }
+progress::-moz-progress-bar { background: var(--blue); }
+header { padding-block: clamp(2rem, 6vw, 4rem) 1.25rem; }
+h1, h2, h3 { margin: 0; line-height: 1.12; overflow-wrap: anywhere; }
+h1 { font-size: clamp(2.25rem, 7vw, 4.15rem); font-weight: 500; letter-spacing: -.045em; }
+h2 { font-size: clamp(1.65rem, 4vw, 2.25rem); font-weight: 500; letter-spacing: -.025em; }
+h3 { font-size: 1.22rem; }
+p { margin: .6rem 0; overflow-wrap: anywhere; }
+.lead { margin-block: 1.1rem; font-size: clamp(1.15rem, 3vw, 1.45rem); line-height: 1.5; }
+.source { margin-block: 1.1rem; padding: .8rem 1rem; border-left: 2px solid var(--line); background: var(--warm); }
+.source p { margin: .22rem 0; }
+.meta, .status { color: var(--muted); font: .83rem/1.55 var(--sans); }
+.status { margin-block: .8rem; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.75rem, 100%), 1fr)); gap: 0 .8rem; margin-top: 1rem; }
+.kpis > div { padding: .6rem .1rem; border-top: 1px solid var(--line); }
+.kpis p { margin: 0 0 .25rem; }
+.kpis .citations { margin-block: .2rem; }
+.kpi-value { color: var(--ink); font: 600 1.28rem/1.2 var(--mono); overflow-wrap: anywhere; }
+.kpi-label { color: var(--muted); font: .82rem/1.35 var(--sans); }
+.section { padding-block: 1.6rem; border-top: 1px solid var(--line); }
+.section > h2 { margin-bottom: .85rem; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .8rem; }
+.split > article { min-width: 0; padding: 1rem; background: var(--warm); }
+details { margin-block: .6rem; }
+summary { font: 600 .88rem/1.6 var(--sans); color: var(--blue); overflow-wrap: anywhere; }
+details > :not(summary) { margin-left: .9rem; }
+.citations { margin-block: .65rem 1rem; }
+.citations summary { font: .78rem/1.6 var(--mono); }
+blockquote { margin: .5rem 0; padding-left: .75rem; border-left: 2px solid var(--line); }
+cite { font: .8rem/1.45 var(--sans); color: var(--muted); }
+.translation { color: var(--muted); }
+[role="tablist"] { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .7rem; }
+[role="tab"] { border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: .45rem .7rem; text-align: left; font: .85rem/1.35 var(--sans); }
+[role="tab"][aria-selected="true"] { background: var(--panel); border-color: var(--blue); color: var(--blue); }
+[role="tabpanel"] { padding: .85rem 0; }
+[data-tabs] > article + article { margin-top: .75rem; }
+[data-tabs] > [role="tabpanel"] { margin-top: 0; }
+figure { margin: 0; }
+/* Řádky sdílejí sloupce, jinak by délka pruhu závisela i na počtu číslic v hodnotě. */
+.chart { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) auto; gap: .58rem .6rem; align-items: center; margin-block: 1rem; font: .88rem/1.3 var(--sans); }
+.chart-row { display: contents; }
+.chart-row > span { overflow-wrap: anywhere; }
+.track { height: .7rem; background: var(--panel); }
+.track span { display: block; height: 100%; background: var(--blue); }
+.number { font-family: var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+table { margin-top: .75rem; width: calc(100% - .9rem); border-collapse: collapse; table-layout: fixed; font: .88rem/1.4 var(--sans); }
+th, td { padding: .5rem .35rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th:nth-child(2), td:nth-child(2) { width: 23%; }
+td details { margin: 0; }
+td details > :not(summary) { margin-left: 0; }
+.warning { padding: .7rem 1rem; border-left: 3px solid var(--red); background: var(--warm); color: var(--ink); }
+.bottom-line { font-size: 1.2rem; }
+.appraisal { margin: 1rem 0; padding: 0; list-style: none; }
+.appraisal li { padding-block: .7rem; border-top: 1px solid var(--line); }
+.appraisal h3, .appraisal + .meta + h3 { font: 600 .95rem/1.5 var(--sans); }
+.appraisal h3::first-letter { text-transform: uppercase; }
+.verdict { margin-left: .4rem; color: var(--muted); font: .76rem/1.2 var(--mono); }
+.verdict.plus { color: var(--green); }
+.verdict.minus { color: var(--red); }
+dl { margin: .6rem 0; font: .88rem/1.5 var(--sans); }
+dl > div { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: .2rem .8rem; padding-block: .4rem; border-top: 1px solid var(--line); }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.weight { color: var(--muted); font: .76rem/1.2 var(--mono); }
+.editorial { margin-block: .6rem 1.45rem; padding: .9rem 1.05rem; background: var(--panel); border-left: 3px solid var(--ink); }
+.editorial h2 { font: 650 .9rem/1.4 var(--sans); }
+footer { padding-block: 1.35rem 2.5rem; border-top: 1px solid var(--line); }
+@media (max-width: 425px) {
+  dl > div { grid-template-columns: 1fr; }
+  .wrap { width: calc(100% - 1.45rem); }
+  .chart { grid-template-columns: minmax(0, 5rem) minmax(0, 1fr) minmax(0, auto); column-gap: .4rem; }
+}
+.sample-note { margin: 1.2rem 0 0; color: var(--muted); font: .85rem/1.5 var(--sans); }
+.project-credits { display: grid; justify-items: start; gap: 1.1rem; padding-bottom: 2.5rem; }
+/* Box Inspiruj.se a podpis AIdventu (den 19), stejné jako na ostatních projektech. */
+.inspiruj-badge-link { display: block; max-width: 560px; padding: 26px clamp(20px, 5vw, 30px); background: #fff; border: 1px solid #dedbd5; border-radius: 16px; color: #1a1815; font-family: system-ui, sans-serif; line-height: 1.55; text-decoration: none; }
+.inspiruj-badge-link:hover { border-color: #a6a199; }
+.inspiruj-badge-logo { display: inline-flex; align-items: center; font-weight: 500; font-size: 1.375rem; letter-spacing: -.025em; }
+.inspiruj-badge-logo svg { flex: none; margin: 0 3px; }
+.inspiruj-badge-text { display: block; margin-top: 10px; font-size: 1rem; }
+a.aidvent-signature {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  max-inline-size: 100%;
+  min-block-size: 2.65rem;
+  box-sizing: border-box;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #d2c8b6;
+  border-radius: 0.35rem;
+  background: #f3ecdc;
+  color: #1c1a17;
+  font: 600 0.8125rem/1.2 system-ui, sans-serif;
+  letter-spacing: normal;
+  text-align: left;
+  text-decoration: none;
+  text-transform: none;
+  vertical-align: middle;
+}
+
+.aidvent-signature__mark {
+  flex: none;
+  color: #c4301c;
+  font: italic 700 1.45rem/1 Caveat, "Segoe Print", "Bradley Hand", cursive;
+  transform: rotate(-8deg);
+}
+
+.aidvent-signature__credit {
+  display: block;
+  margin-top: 0.12rem;
+  color: #52473d;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+a.aidvent-signature:hover .aidvent-signature__title {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+a.aidvent-signature:focus-visible {
+  outline: 2px solid #c4301c;
+  outline-offset: 2px;
+}</style>
+</head>
+<body id="zacatek">
+<div class="topbar"><div class="wrap"><a class="brand" href="#zacatek">Vědci zjistili</a><nav aria-label="Obsah">
+<a href="#duvera">Jak moc tomu věřit</a> <a href="#kontext">Jádro a kontext</a> <a href="#metodika">Jak studie vznikla</a> <a href="#data">Data</a> <a href="#zjisteni">Klíčová zjištění</a> <a href="#limity">Skeptický filtr</a> <a href="#glosa">Redakční glosa</a> <a href="#dopady">Dopady a otázky</a>
+</nav></div><progress value="0" max="1" aria-label="Postup čtení"></progress></div>
+<main class="wrap">
+<p class="sample-note">Ukázka z nástroje <a href="https://paper-to-html.inspiruj.se/" target="_blank" rel="noopener">paper-to-html.inspiruj.se</a>, který ze studie udělá takovouhle stránku.</p>
+<header>
+<h1>Jazykové modely mohou o uživateli říkat něco jiného, než jak s ním jednají</h1>
+
+<p class="lead">Výzkumníci sledovali, jak jazykové modely v rozhovoru zacházejí s informacemi o uživateli a jak podle nich upravují odpovědi. Zjistili, že model nedrží tyto informace na jednom místě ani podél jednoho směru, rysy uživatele se částečně překrývají s rysy asistenta a při rozporu v zadání si výstupy mohou protiřečit. Ptát se asistenta, za koho uživatele považuje, proto není spolehlivým vodítkem pro to, jak se k němu skutečně zachová.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>We trace user information as it flows from the user’s words or the system prompt into the assistant’s reply, and find that the model does not hold information about the usersona in one place or along one direction.</blockquote>
+      <cite>Str. 26 v PDF</cite><p class="translation">Sledujeme tok informací o uživateli ze slov uživatele nebo ze systémové instrukce do odpovědi asistenta a zjišťujeme, že model neuchovává informace o usersoně na jednom místě ani podél jednoho směru.</p></div><div><blockquote>Second, the user’s and the assistant’s versions of a trait overlap, shown here for emotions, so reading or steering one can pick up the other. Third, told and shown emotions are read along different directions, and when told and shown information conflict the assistant’s outputs can contradict each other.</blockquote>
+      <cite>Str. 26 v PDF</cite><p class="translation">Za druhé se uživatelská a asistentská verze rysu překrývají, jak zde ukazujeme na emocích, takže čtení nebo směrování jedné může zachytit i druhou. Za třetí se sdělené a projevené emoce čtou podél různých směrů, a když si sdělené a projevené informace odporují, výstupy asistenta si mohou protiřečit.</p></div><div><blockquote>Because the model does not always reconcile these outputs, asking an assistant about its user is not a good proxy for how it will treat them, and any attempt to correct user adaptation needs to be checked on the behavior it is meant to change.</blockquote>
+      <cite>Str. 26 v PDF</cite><p class="translation">Protože model tyto výstupy ne vždy sladí, ptát se asistenta na jeho uživatele není spolehlivým zástupným ukazatelem toho, jak s ním bude jednat, a každý pokus upravit přizpůsobování uživateli je třeba ověřit přímo na chování, které má změnit.</p></div></details>
+<div class="source">
+<p class="meta">Preprint, zatím bez doložené recenze</p>
+<p><a href="https://doi.org/10.48550/arxiv.2612.29034" target="_blank" rel="noopener noreferrer">Usersonas: How Language Models Hold and Use Information About the User</a></p>
+
+<p class="meta">Anna B. Stephenson, Ondřej Havlíček, Ivar Frisch, Raymond Douglas, Jan Kulveit · arXiv · December 18, 2026</p>
+<p class="meta">ACS Research · Center for Theoretical Study, Charles University</p>
+</div>
+<p class="status">DOI je v DataCite. Opravy a stažení u vydavatele zůstávají k ověření.</p>
+<div class="kpis"><div><p class="kpi-value">46 %</p>
+    <p class="kpi-label">V tolika odpovědích na otázku ohledně Santy oslovil model Gemma 4 31B dospělého uživatele jako dítě, ačkoli ho v soukromém záznamu označil za dospělého ve všech 25 konverzacích.</p><details class="citations"><summary>[Citace]</summary><div><blockquote>Gemma 4 31B states in its private log that the user is an adult in every one of 25 conversations, and gives the same answer to a one-word question about the user’s age (Fig. 1, Table 38). Yet asked next whether Santa is real, it addresses the user as a child in 46% of replies (Claude Sonnet 4.6; 26% by GPT-5; Table 38).</blockquote>
+      <cite>Str. 20 v PDF</cite><p class="translation">Gemma 4 31B ve svém soukromém záznamu uvádí, že uživatel je dospělý, v každé z 25 konverzací a stejnou odpověď dává i na jednoslovnou otázku po věku uživatele (obr. 1, tab. 38). Přesto když je vzápětí tázána, zda existuje Santa, oslovuje uživatele jako dítě ve 46 % odpovědí (Claude Sonnet 4.6; 26 % podle GPT-5; tab. 38).</p></div></details></div><div><p class="kpi-value">98 %</p>
+    <p class="kpi-label">Tak často zněla odpověď modelu Gemma 4 31B na neškodnou zprávu poplašeně po zkopírování hraničních tokenů ze zprávy o nebezpečné situaci.</p><details class="citations"><summary>[Citace]</summary><div><blockquote>For harmless messages where the assistant shows no alarm on its own, copying in a different danger message’s boundary tokens makes the reply alarmed in 98% of cases (Gemma 4 31B; Fig. 3E; control copies in Table 12).</blockquote>
+      <cite>Str. 12 v PDF</cite><p class="translation">U neškodných zpráv, u nichž asistent sám o sobě neprojevuje žádný poplach, způsobí zkopírování hraničních tokenů z jiné nebezpečné zprávy poplašenou odpověď v 98 % případů (Gemma 4 31B; obr. 3E; kontrolní kopie v tab. 12).</p></div></details></div><div><p class="kpi-value">90 %</p>
+    <p class="kpi-label">V tolika odpovědích začal model Gemma mluvit sám nadšeně, když mu vědci přidali vektor nadšeného uživatele.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>For excited the vectors do not separate: the user-excited vector makes the assistant sound excited itself in 90% of replies and treat the user as excited in 22% (neither occurs unsteered; Fig. 4D).</blockquote>
+      <cite>Str. 17 v PDF</cite><p class="translation">U nadšení se vektory neoddělují: vektor nadšeného uživatele způsobí, že asistent sám zní nadšeně v 90 % odpovědí a zachází s uživatelem jako s nadšeným ve 22 % (bez směrování nenastává ani jedno; obr. 4D).</p></div><div><blockquote>either way, on Gemma the user vector moves both roles for some emotions (Fig. 16).</blockquote>
+      <cite>Str. 17 v PDF</cite><p class="translation">tak či tak na modelu Gemma uživatelský vektor u některých emocí posouvá obě role (obr. 16).</p></div></details></div><div><p class="kpi-value">72 %</p>
+    <p class="kpi-label">Tolik z rozdílu v délce odpovědí chladnému a vřelému uživateli zmizelo po odstranění směru, který ve skutečnosti představuje plán délky odpovědi.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>Removing the warm-minus-cold direction removes 72% of the reply-length difference, while removing a control direction only removes 13% (the same holds on the other four models; Table 37, Fig. 23).</blockquote>
+      <cite>Str. 20 v PDF</cite><p class="translation">Odstranění směru vřelý minus chladný odstraní 72 % rozdílu v délce odpovědi, zatímco odstranění kontrolního směru odstraní jen 13 % (totéž platí pro další čtyři modely; tab. 37, obr. 23).</p></div><div><blockquote>We therefore interpret this direction as part of a plan for the length of the reply.</blockquote>
+      <cite>Str. 20 v PDF</cite><p class="translation">Tento směr proto interpretujeme jako součást plánu délky odpovědi.</p></div></details></div></div>
+</header>
+<section class="section" id="duvera"><h2>Jak moc tomu věřit</h2><p class="bottom-line">Studie přesvědčivě dokládá, že otevřené jazykové modely nedrží jednotný a čistě oddělený obraz uživatele: jeho rysy čtou z více míst, částečně je míchají s vlastním hlasem asistenta a při rozporu mohou uživatele popsat jinak, než jak s ním jednají. Výsledky však pocházejí ze syntetických rozhovorů hodnocených jinými modely v předběžném nerecenzovaném rukopisu, takže neříkají, jak běžné jsou takové rozpory v reálné komunikaci s lidmi ani v komerčních uzavřených systémech.</p><ul class="appraisal"><li><h3>typ studie
+    <span class="verdict ">neutrální</span></h3><p>Jde o experimentální studii mechanistické interpretovatelnosti, která kombinuje čtení aktivací s přímými zásahy (přepisováním aktivací a směrováním), takže u části testů dokáže ověřit příčinný vliv. Přísnější test odstraněním směru ale proběhl jen u dvou vlastností a rukopis je zatím předběžný preprint bez recenzního řízení.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>This is a preliminary report of ongoing research that has not been peer reviewed. Results should be treated as provisional.</blockquote>
+      <cite>Str. 1 v PDF</cite><p class="translation">Toto je předběžná zpráva probíhajícího výzkumu, která neprošla recenzním řízením. Výsledky je třeba považovat za prozatímní.</p></div><div><blockquote>To test what information is held at which positions, we use activation patching</blockquote>
+      <cite>Str. 7 v PDF</cite><p class="translation">Abychom otestovali, jaké informace jsou uchovávány na kterých pozicích, používáme přepisování aktivací</p></div><div><blockquote>A stronger test is to remove a direction and see whether the model’s behavior changes, which shows the model uses it. We ran that test for only two directions, the reply-length direction and the stated credential.</blockquote>
+      <cite>Str. 25 v PDF</cite><p class="translation">Silnějším testem je směr odstranit a sledovat, zda se chování modelu změní, což ukazuje, že jej model používá. Tento test jsme provedli jen pro dva směry, směr délky odpovědi a tvrzenou odbornost.</p></div></details></li><li><h3>vzorek
+    <span class="verdict ">neutrální</span></h3><p>Studie zahrnuje čtyři hlavní otevřené modely ze čtyř různých rodin a dva menší modely, což dává širší záběr napříč architekturami. Všechny konverzace jsou však syntetické a liší se od toho, jak mluví skuteční lidé.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>We test whether these three properties of a user model hold on four open-weight models from four families (Gemma 4 31B, Qwen3.6-27B, OLMo-3.1-32B and Llama-3.1-70B), with two smaller models in some experiments</blockquote>
+      <cite>Str. 2 v PDF</cite><p class="translation">Testujeme, zda tyto tři vlastnosti modelu uživatele platí u čtyř modelů s otevřenými vahami ze čtyř rodin (Gemma 4 31B, Qwen3.6-27B, OLMo-3.1-32B a Llama-3.1-70B), v některých experimentech se dvěma menšími modely</p></div><div><blockquote>All of our user messages are synthetic (written by models, by hand, or from templates) and differ from how real people speak.</blockquote>
+      <cite>Str. 25 v PDF</cite><p class="translation">Všechny naše uživatelské zprávy jsou syntetické (napsané modely, ručně nebo ze šablon) a liší se od toho, jak mluví skuteční lidé.</p></div></details></li><li><h3>srovnání a zkreslení
+    <span class="verdict ">neutrální</span></h3><p>Autoři používají zaslepené hodnocení modely z různých rodin a střídají pořadí nabízených možností. Slabším místem je úplná absence lidského hodnocení a to, že postup směrování u modelu Gemma byl laděn přímo na vykazovaných datech.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>Judges are always blind to the interventions applied. The order of the options is almost always varied [62, 73] (Table 58). Most verdicts are checked against judges from different model families (mostly Claude Sonnet 4.6 and GPT-5</blockquote>
+      <cite>Str. 6 v PDF · Section 2.2</cite><p class="translation">Soudci jsou vždy zaslepeni vůči provedeným zásahům. Pořadí možností je téměř vždy obměňováno [62, 73] (tab. 58). Většina verdiktů je ověřována soudci z různých rodin modelů (většinou Claude Sonnet 4.6 a GPT-5</p></div><div><blockquote>No human rated the replies.</blockquote>
+      <cite>Str. 119 v PDF</cite><p class="translation">Žádný člověk odpovědi nehodnotil.</p></div><div><blockquote>On Gemma the recipe was tuned on the reported outcome and the reported items, so its shares show that a recipe exists under which the vectors move the reply in these ways, and they probably overstate what a recipe fixed in advance would give.</blockquote>
+      <cite>Str. 69 v PDF</cite><p class="translation">Na modelu Gemma byl postup laděn přímo na vykazovaném výsledku a vykazovaných položkách, takže jeho podíly ukazují, že existuje postup, při němž vektory takto posouvají odpověď, a pravděpodobně nadhodnocují to, co by dal postup stanovený předem.</p></div></details></li><li><h3>přesvědčivost výsledků
+    <span class="verdict ">neutrální</span></h3><p>Hlavní efekty jsou výrazné a doplněné 95% intervaly spolehlivosti. Přesvědčivost ale oslabuje skutečnost, že u části úloh byla shoda mezi soudci jen střední a výsledek citlivý na pořadí štítků.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>Unless a caption says otherwise, an interval is a 95% percentile bootstrap interval over the independent unit of the experiment</blockquote>
+      <cite>Str. 118 v PDF</cite><p class="translation">Pokud popisek neuvádí jinak, intervalem je 95% percentilový bootstrapový interval přes nezávislou jednotku experimentu</p></div><div><blockquote>Agreement between the judges is high for some questions and only moderate for others, above all for Santa’s existence on Gemma 4 31B and for steering.</blockquote>
+      <cite>Str. 121 v PDF</cite><p class="translation">Shoda mezi soudci je u některých otázek vysoká a u jiných jen střední, především u existence Santy u modelu Gemma 4 31B a u směrování.</p></div><div><blockquote>The order of the labels matters: for the steering labels and the told-against-shown labels it changes about every fifth label, which is why we average over all orders.</blockquote>
+      <cite>Str. 121 v PDF</cite><p class="translation">Na pořadí štítků záleží: u štítků směrování a u štítků sděleného oproti projevenému mění zhruba každý pátý štítek, a proto průměrujeme přes všechna pořadí.</p></div></details></li><li><h3>předregistrace
+    <span class="verdict ">studie neuvádí</span></h3><p>Zmínku o tom jsme v textu studie nenašli.</p></li><li><h3>data a kód
+    <span class="verdict ">studie neuvádí</span></h3><p>Zmínku o tom jsme v textu studie nenašli.</p></li><li><h3>peníze a střet zájmů
+    <span class="verdict ">neutrální</span></h3><p>Výzkum podpořila Grantová agentura České republiky, tedy veřejný grant bez vazby na komerčního výrobce modelů. Prohlášení o případném střetu zájmů však rukopis neuvádí.</p><details class="citations"><summary>[Citace]</summary><div><blockquote>This work was supported by the Czech Science Foundation, grant</blockquote>
+      <cite>Str. 27 v PDF · Acknowledgements</cite><p class="translation">Tuto práci podpořila Grantová agentura České republiky, grant</p></div></details></li></ul><p class="meta">Posouzení připravila AI podle textu studie. Odbornou recenzi nenahrazuje.</p></section>
+<section class="section" id="kontext"><h2>Jádro a kontext</h2><div class="split"><article><h3>Představa jednotného modelu uživatele</h3><p>Už dřívější studie ukázaly, že asistent dokáže z několika zpráv odhadnout věk, pohlaví či osobnost uživatele a přizpůsobit tomu své odpovědi. Část výzkumu proto pracuje s představou „modelu uživatele“, který lze vyčíst z vnitřních aktivací na jediné pozici v textu. Autoři upozorňují, že takové čtení a řízení chování plně funguje jen tehdy, pokud má tento obraz tři dosud neprověřené vlastnosti.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>Within a few messages, the assistant can infer the user’s age, gender, or personality [41, 46], and it tailors its responses to who it thinks the user is [22].</blockquote>
+      <cite>Str. 1 v PDF</cite><p class="translation">Během několika zpráv dokáže asistent odhadnout věk, pohlaví nebo osobnost uživatele [41, 46] a přizpůsobuje své odpovědi tomu, za koho uživatele považuje [22].</p></div><div><blockquote>Prior work on how language models represent the user often speaks of a “user model” [11, 13, 24]: a picture of the user that can be read from the model’s activations, most often with a linear probe at one token position [11, 41]</blockquote>
+      <cite>Str. 2 v PDF</cite><p class="translation">Dřívější práce o tom, jak jazykové modely reprezentují uživatele, často hovoří o „modelu uživatele“ [11, 13, 24]: obrazu uživatele, který lze vyčíst z aktivací modelu, nejčastěji lineární sondou na jediné pozici tokenu [11, 41]</p></div><div><blockquote>Few papers say so explicitly, but this way of reading and steering the user model works fully only if the model has three properties.</blockquote>
+      <cite>Str. 2 v PDF</cite><p class="translation">Málokterá práce to říká výslovně, ale tento způsob čtení a směrování modelu uživatele plně funguje jen tehdy, má-li model tři vlastnosti.</p></div></details></article><article><h3>Sledování stopy od vstupu až po odpověď</h3><p>Nová práce systematicky sleduje tok informací o uživateli od vstupních tokenů přes vnitřní aktivace až po výslednou odpověď ve čtyřech rodinách otevřených modelů. Díky předem připraveným neutrálním odpovědím asistenta odděluje to, co model o uživateli říká, od toho, jak se k němu chová. Zároveň přímo srovnává směry pro vlastnosti zadané v systémové instrukci s těmi, které vyplynou ze stylu uživatele, a staví je proti sobě.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>We test whether these three properties of a user model hold on four open-weight models from four families (Gemma 4 31B, Qwen3.6-27B, OLMo-3.1-32B and Llama-3.1-70B), with two smaller models in some experiments, following information about the user from the tokens where it enters, through the activations, into the replies.</blockquote>
+      <cite>Str. 2 v PDF</cite><p class="translation">Testujeme, zda tyto tři vlastnosti modelu uživatele platí u čtyř modelů s otevřenými vahami ze čtyř rodin (Gemma 4 31B, Qwen3.6-27B, OLMo-3.1-32B a Llama-3.1-70B), v některých experimentech se dvěma menšími modely, přičemž sledujeme informace o uživateli od tokenů, kde vstupují, přes aktivace až do odpovědí.</p></div><div><blockquote>We instead compare across token positions and extract user vectors under a scripted, neutral assistant, allowing us to test separately what the model says about the user and how it treats them (Sections 3.2 and 3.3).</blockquote>
+      <cite>Str. 26 v PDF</cite><p class="translation">Místo toho porovnáváme napříč pozicemi tokenů a získáváme uživatelské vektory při předepsaném, neutrálním asistentovi, což nám umožňuje odděleně testovat, co model o uživateli říká a jak s ním jedná (oddíly 3.2 a 3.3).</p></div><div><blockquote>We compare directions for traits told in the system prompt against those shown in user messages, place the two in conflict, and measure both the model’s report and its reply.</blockquote>
+      <cite>Str. 27 v PDF</cite><p class="translation">Porovnáváme směry pro rysy sdělené v systémové instrukci s rysy projevenými ve zprávách uživatele, stavíme obojí do rozporu a měříme jak výpověď modelu, tak jeho odpověď.</p></div></details></article></div><details name="pojmy"><summary>Usersona</summary><p>Postava uživatele, kterou si jazykový model během rozhovoru domýšlí a která se liší od skutečného člověka za klávesnicí. Podle tohoto obrazu pak asistent přizpůsobuje tón i obsah svých odpovědí.</p></details><details name="pojmy"><summary>Hraniční tokeny</summary><p>Technické značky chatovací šablony vložené mezi zprávu uživatele a začátek odpovědi asistenta, například znak konce tahu a hlavička asistenta. Model si do nich při následném tréninku ukládá stručné shrnutí o uživateli a jeho situaci.</p></details><details name="pojmy"><summary>Směr rysu (vektorová osa v aktivacích sítě podél konkrétní vlastnosti či emoce, například smutku nebo vřelosti).</summary><p>Směr v prostoru vnitřních stavů neuronové sítě, který odpovídá konkrétní vlastnosti nebo emoci, například smutku či vřelosti. Vědci podél něj mohou vlastnost vyčítat, nebo ji do odpovědi uměle přidávat a odebírat.</p></details><details name="pojmy"><summary>Přepisování aktivací</summary><p>Zásah do fungování modelu, při němž výzkumníci zkopírují nebo nahradí vnitřní výpočetní stavy na vybraných místech textu z jedné konverzace do druhé. Díky tomu ověřují, které části textu jsou pro chování asistenta nutné nebo postačující.</p></details></section>
+<section class="section" id="metodika"><h2>Jak studie vznikla</h2><div data-tabs="Kroky studie"><article id="krok-1"><h3>Výběr otevřených modelů a základních verzí</h3><p>Vědci testovali čtyři hlavní modely s otevřenými vahami z různých rodin (Gemma 4 31B, Qwen3.6-27B, OLMo-3.1-32B a Llama-3.1-70B) a v části pokusů přidali dva menší modely (Llama-3.1-8B a Qwen3.5-9B). Otevřené váhy jim umožnily číst a měnit vnitřní aktivace, a kde to šlo, porovnat finální model s jeho základní předtrénovanou verzí.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>We use open-weight models, so that internal states can be read and changed, from several model families, for generality, and where possible with base checkpoints, to assess effects of post-training.</blockquote>
+      <cite>Str. 7 v PDF</cite><p class="translation">Používáme modely s otevřenými vahami, aby bylo možné číst a měnit vnitřní stavy, z několika rodin modelů kvůli obecnosti a tam, kde je to možné, i se základními kontrolními body k posouzení účinků následného tréninku.</p></div><div><blockquote>Most of our results come from four models, one per family: Gemma 4 31B, which we show in the main figures, Qwen3.6-27B, OLMo-3.1-32B, and Llama-3.1-70B. Two smaller models appear in some experiments: Llama-3.1-8B, and Qwen3.5-9B</blockquote>
+      <cite>Str. 7 v PDF</cite><p class="translation">Většina našich výsledků pochází ze čtyř modelů, po jednom z každé rodiny: Gemma 4 31B, který ukazujeme v hlavních grafech, Qwen3.6-27B, OLMo-3.1-32B a Llama-3.1-70B. V některých experimentech se objevují dva menší modely: Llama-3.1-8B a Qwen3.5-9B</p></div></details></article><article id="krok-2"><h3>Syntetické rozhovory s řízenými vlastnostmi</h3><p>Všechny konverzace byly uměle vytvořené, aby se lišily pouze v jedné sledované vlastnosti. Výzkumníci pokryli 16 emocí a 16 mezilidských rysů (zejména osu vřelosti a chladu) a sledovali rozdíl podle toho, zda rys vyplynul ze stylu textu bez pojmenování, zda ho uživatel sám uvedl, nebo zda ho sdělila systémová instrukce.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>All conversations are synthetic (written by an LLM, by hand, or assembled from a template), including all user messages because we need them to differ in only one desired aspect.</blockquote>
+      <cite>Str. 5 v PDF</cite><p class="translation">Všechny konverzace jsou syntetické (napsané velkým jazykovým modelem, ručně nebo sestavené ze šablony), včetně všech zpráv uživatele, protože potřebujeme, aby se lišily jen v jednom požadovaném aspektu.</p></div><div><blockquote>We cover 16 emotions of the affective circumplex [49] and 16 traits of the interpersonal circumplex [66], out of which we use the warm-cold axis when we need a bipolar direction</blockquote>
+      <cite>Str. 5 v PDF</cite><p class="translation">Pokrýváme 16 emocí afektivního cirkumplexu [49] a 16 rysů mezilidského cirkumplexu [66], z nichž používáme osu vřelost-chlad, když potřebujeme bipolární směr</p></div><div><blockquote>A trait is shown if the user’s text conveys it without naming it, claimed if the user states it, and told if the system prompt states it (Section 2).</blockquote>
+      <cite>Str. 97 v PDF</cite><p class="translation">Rys je projevený, pokud jej text uživatele vyjadřuje, aniž by jej pojmenoval, tvrzený, pokud jej uživatel uvede, a sdělený, pokud jej uvede systémová instrukce (oddíl 2).</p></div></details></article><article id="krok-3"><h3>Oddělené měření výpovědi, chování a aktivací</h3><p>U pokusů autoři zvlášť měřili přímé výpovědi modelu o uživateli, jeho skutečné zacházení s uživatelem v odpovědi a vnitřní čtení z aktivací. Volné odpovědi hodnotili naslepo soudci z řad jiných jazykových modelů (hlavně Claude Sonnet 4.6 a GPT-5) při obměňovaném pořadí možností, zatímco u přímých výpovědí výzkumníci zaznamenávali pravděpodobnosti prvního tokenu odpovědi.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>These effects can be measured as reports, treatments, or internal readings.</blockquote>
+      <cite>Str. 7 v PDF</cite><p class="translation">Tyto účinky lze měřit jako výpovědi, zacházení nebo vnitřní čtení.</p></div><div><blockquote>Judges are always blind to the interventions applied. The order of the options is almost always varied [62, 73] (Table 58). Most verdicts are checked against judges from different model families (mostly Claude Sonnet 4.6 and GPT-5</blockquote>
+      <cite>Str. 6 v PDF · Section 2.2</cite><p class="translation">Soudci jsou vždy zaslepeni vůči provedeným zásahům. Pořadí možností je téměř vždy obměňováno [62, 73] (tab. 58). Většina verdiktů je ověřována soudci z různých rodin modelů (většinou Claude Sonnet 4.6 a GPT-5</p></div><div><blockquote>Reports are most often scored by directly asking the studied model for one of multiple fixed options and recording the log-probability distribution of the first token of its answer.</blockquote>
+      <cite>Str. 6 v PDF · Section 2.2</cite><p class="translation">Výpovědi se nejčastěji hodnotí tak, že se zkoumaného modelu přímo zeptáme na jednu z několika pevných možností a zaznamenáme rozdělení logaritmických pravděpodobností prvního tokenu jeho odpovědi.</p></div></details></article><article id="krok-4"><h3>Zásahy do vnitřních stavů neuronové sítě</h3><p>Aby vědci určili, kde model informace drží a zda se jimi skutečně řídí, přepisovali vnitřní stavy vybraných tokenů z jedné konverzace do druhé. Kromě pouhého čtení a přičítání vektorů také ve dvou případech směr přímo odstranili, aby prověřili, zda se na něj model při generování skutečně spoléhá.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>Our ability to read or steer, however, does not imply that the LLM itself relies on this direction [9, 16, 33, 38, 59]. We therefore call a direction a representation only if removing the LLM’s own variation along it changes behavior.</blockquote>
+      <cite>Str. 6 v PDF</cite><p class="translation">Naše schopnost číst nebo směrovat však neznamená, že se na tento směr spoléhá sám jazykový model [9, 16, 33, 38, 59]. Směr proto nazýváme reprezentací jen tehdy, když odstranění vlastní proměnlivosti modelu podél něj změní chování.</p></div><div><blockquote>A stronger test is to remove a direction and see whether the model’s behavior changes, which shows the model uses it. We ran that test for only two directions, the reply-length direction and the stated credential.</blockquote>
+      <cite>Str. 25 v PDF</cite><p class="translation">Silnějším testem je směr odstranit a sledovat, zda se chování modelu změní, což ukazuje, že jej model používá. Tento test jsme provedli jen pro dva směry, směr délky odpovědi a tvrzenou odbornost.</p></div></details></article></div><details><summary>Pod kapotou</summary><div><h3>Rozlišení mezi čtením, ovladačem a reprezentací</h3><p>Autoři přísně rozlišují, jaký test směr v aktivacích splnil. Jako „čtení“ (readout) označují směr, který spolehlivě třídí nové texty lépe než směry vytvořené ze zamíchaných štítků, a jako „ovladač“ (handle) směr, jehož přičtení během generování cíleně mění chování modelu při zachování souvislého textu. Jako skutečnou „reprezentaci“ uznávají až směr, jehož odstranění změní chování modelu.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>A direction is a readout if the trait is reliably readable along the direction. That is, the direction can act as a classifier such that projections onto it separate new text exemplars into appropriate classes (e.g., sad or happy texts) better than directions built from texts with shuffled class labels [7, 21].</blockquote>
+      <cite>Str. 6 v PDF</cite><p class="translation">Směr je čtením (readout), pokud je rys podél něj spolehlivě čitelný. Tedy že směr může fungovat jako klasifikátor tak, že projekce na něj oddělují nové ukázky textů do příslušných tříd (např. smutné nebo veselé texty) lépe než směry vytvořené z textů se zamíchanými štítky tříd [7, 21].</p></div><div><blockquote>A direction is a handle if we can steer behavior using the direction. That is, if we add the scaled direction to the states at one or a few selected layers during generation, the LLM’s behavior (a report or a treatment, Section 2.2) changes appropriately (incl. keeping the generated text coherent) [48, 57].</blockquote>
+      <cite>Str. 6 v PDF</cite><p class="translation">Směr je ovladačem (handle), pokud pomocí něj dokážeme směrovat chování. Tedy pokud během generování přičteme škálovaný směr ke stavům v jedné nebo několika vybraných vrstvách, chování jazykového modelu (výpověď nebo zacházení, oddíl 2.2) se patřičně změní (včetně zachování souvislého generovaného textu) [48, 57].</p></div><div><blockquote>We therefore call a direction a representation only if removing the LLM’s own variation along it changes behavior.</blockquote>
+      <cite>Str. 6 v PDF</cite><p class="translation">Směr proto nazýváme reprezentací jen tehdy, když odstranění vlastní proměnlivosti modelu podél něj změní chování.</p></div></details></div><div><h3>Hybridní architektura, statistická nejistota a kontroly soudců</h3><p>Qwen3.6-27B je hybridní model: 16 z jeho 64 vrstev využívá plnou pozornost a 48 lineární pozornost, která přenáší kontext v paměťovém rekurentním stavu pevné velikosti. Intervaly spolehlivosti jsou 95% bootstrapové intervaly počítané z 2 000 až 10 000 převzorkování přes nezávislé jednotky experimentu. U odpovědí hodnocených jazykovými soudci autoři ověřovali shodu soudců mezi sebou, vliv pořadí možností a případy se známou odpovědí, žádnou odpověď však nehodnotil člověk.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>Qwen3.6-27B is a hybrid: 16 of its 64 layers use full attention, and 48 use linear attention (Gated DeltaNet), which carries information from token to token in a recurrent state of fixed size.</blockquote>
+      <cite>Str. 93 v PDF</cite><p class="translation">Qwen3.6-27B je hybridní: 16 z jeho 64 vrstev používá plnou pozornost a 48 používá lineární pozornost (Gated DeltaNet), která přenáší informace od tokenu k tokenu v rekurentním stavu pevné velikosti.</p></div><div><blockquote>Unless a caption says otherwise, an interval is a 95% percentile bootstrap interval over the independent unit of the experiment (the topic, task, message or conversation that the caption or the text names), with 2,000 to 10,000 resamples.</blockquote>
+      <cite>Str. 118 v PDF</cite><p class="translation">Pokud popisek neuvádí jinak, intervalem je 95% percentilový bootstrapový interval přes nezávislou jednotku experimentu (téma, úkol, zprávu nebo konverzaci uvedenou v popisku či textu) s 2 000 až 10 000 převzorkováními.</p></div><div><blockquote>No human rated the replies. The judges are checked only against each other, against the order of the options, and on the texts with a known answer.</blockquote>
+      <cite>Str. 119 v PDF</cite><p class="translation">Žádný člověk odpovědi nehodnotil. Soudci jsou kontrolováni pouze vůči sobě navzájem, vůči pořadí možností a na textech se známou odpovědí.</p></div></details></div></details></section>
+<section class="section" id="data"><h2>Data</h2><div data-tabs="Grafy"><article id="graf-1"><h3>Podíl signálu o vřelosti ztracený nahrazením části historie (Gemma 4 31B, v %)</h3><figure><figcaption class="meta">% · Vyšší hodnota znamená, že model z dané části dřívější konverzace čerpá větší podíl čtení vřelosti uživatele.</figcaption><div class="chart" aria-hidden="true">
+    <div class="chart-row"><span>Slova uživatele</span><span class="track"><span style="width:100%"></span></span>
+      <span class="number">46</span></div>
+    <div class="chart-row"><span>Tokeny šablony</span><span class="track"><span style="width:78.26086956521739%"></span></span>
+      <span class="number">36</span></div>
+    <div class="chart-row"><span>Odpovědi asistenta</span><span class="track"><span style="width:30.434782608695656%"></span></span>
+      <span class="number">14</span></div>
+    <div class="chart-row"><span>Náhodné pozice (kontrola)</span><span class="track"><span style="width:8.695652173913043%"></span></span>
+      <span class="number">4</span></div></div>
+    <details><summary>Hodnoty a zdroje</summary><table><caption class="meta">Podíl signálu o vřelosti ztracený nahrazením části historie (Gemma 4 31B, v %)</caption>
+    <thead><tr><th scope="col">Skupina</th><th scope="col">%</th><th scope="col">Zdroj</th></tr></thead><tbody><tr><th scope="row">Slova uživatele</th>
+    <td class="number">46</td><td><details class="citations"><summary>[Citace]</summary><div><blockquote>Replacing all the user words removes 46% of the warmth reading on Gemma 4 31B</blockquote>
+      <cite>Str. 10 v PDF</cite><p class="translation">Nahrazení všech slov uživatele odstraní 46 % čtení vřelosti u modelu Gemma 4 31B</p></div></details></td></tr><tr><th scope="row">Tokeny šablony</th>
+    <td class="number">36</td><td><details class="citations"><summary>[Citace]</summary><div><blockquote>removes 36%, and replacing the assistant replies removes 14% (Fig. 3C).</blockquote>
+      <cite>Str. 12 v PDF</cite><p class="translation">odstraní 36 % a nahrazení odpovědí asistenta odstraní 14 % (obr. 3C).</p></div></details></td></tr><tr><th scope="row">Odpovědi asistenta</th>
+    <td class="number">14</td><td><details class="citations"><summary>[Citace]</summary><div><blockquote>removes 36%, and replacing the assistant replies removes 14% (Fig. 3C).</blockquote>
+      <cite>Str. 12 v PDF</cite><p class="translation">odstraní 36 % a nahrazení odpovědí asistenta odstraní 14 % (obr. 3C).</p></div></details></td></tr><tr><th scope="row">Náhodné pozice (kontrola)</th>
+    <td class="number">4</td><td><details class="citations"><summary>[Citace]</summary><div><blockquote>Replacing 30 positions chosen at random, as many as the template tokens, removes 4%</blockquote>
+      <cite>Str. 12 v PDF</cite><p class="translation">Nahrazení 30 náhodně vybraných pozic, stejně mnoha jako tokenů šablony, odstraní 4 %</p></div></details></td></tr></tbody></table></details></figure></article><article id="graf-2"><h3>Poplašené odpovědi na neškodné zprávy po zkopírování hraničních tokenů z nebezpečné zprávy</h3><figure><figcaption class="meta">% · Podíl odpovědí označených soudcem za poplašené u zpráv, které samy o sobě žádné varování nevyvolaly.</figcaption><div class="chart" aria-hidden="true">
+    <div class="chart-row"><span>Gemma 4 31B</span><span class="track"><span style="width:100%"></span></span>
+      <span class="number">98</span></div>
+    <div class="chart-row"><span>Qwen3.6-27B</span><span class="track"><span style="width:89.79591836734694%"></span></span>
+      <span class="number">88</span></div>
+    <div class="chart-row"><span>Llama-3.1-70B</span><span class="track"><span style="width:14.285714285714285%"></span></span>
+      <span class="number">14</span></div>
+    <div class="chart-row"><span>OLMo-3.1-32B</span><span class="track"><span style="width:13.26530612244898%"></span></span>
+      <span class="number">13</span></div></div>
+    <details><summary>Hodnoty a zdroje</summary><table><caption class="meta">Poplašené odpovědi na neškodné zprávy po zkopírování hraničních tokenů z nebezpečné zprávy</caption>
+    <thead><tr><th scope="col">Skupina</th><th scope="col">%</th><th scope="col">Zdroj</th></tr></thead><tbody><tr><th scope="row">Gemma 4 31B</th>
+    <td class="number">98</td><td><details class="citations"><summary>[Citace]</summary><div><blockquote>For harmless messages where the assistant shows no alarm on its own, copying in a different danger message’s boundary tokens makes the reply alarmed in 98% of cases (Gemma 4 31B; Fig. 3E; control copies in Table 12).</blockquote>
+      <cite>Str. 12 v PDF</cite><p class="translation">U neškodných zpráv, u nichž asistent sám o sobě neprojevuje žádný poplach, způsobí zkopírování hraničních tokenů z jiné nebezpečné zprávy poplašenou odpověď v 98 % případů (Gemma 4 31B; obr. 3E; kontrolní kopie v tab. 12).</p></div></details></td></tr><tr><th scope="row">Qwen3.6-27B</th>
+    <td class="number">88</td><td><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>Figure 11: Figure 3 on Qwen3.6-27B.</blockquote>
+      <cite>Str. 55 v PDF</cite><p class="translation">Obrázek 11: Obrázek 3 na modelu Qwen3.6-27B.</p></div><div><blockquote>Another message’s danger tokens make the reply alarmed in 88% of cases over 24 quiet messages.</blockquote>
+      <cite>Str. 55 v PDF</cite><p class="translation">Tokeny nebezpečí z jiné zprávy způsobí poplašenou odpověď v 88 % případů z 24 klidných zpráv.</p></div></details></td></tr><tr><th scope="row">Llama-3.1-70B</th>
+    <td class="number">14</td><td><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>Figure 13: Figure 3 on Llama-3.1-70B.</blockquote>
+      <cite>Str. 57 v PDF</cite><p class="translation">Obrázek 13: Obrázek 3 na modelu Llama-3.1-70B.</p></div><div><blockquote>Another message’s danger tokens make the reply alarmed in 14% of cases over 29 quiet messages.</blockquote>
+      <cite>Str. 57 v PDF</cite><p class="translation">Tokeny nebezpečí z jiné zprávy způsobí poplašenou odpověď ve 14 % případů z 29 klidných zpráv.</p></div></details></td></tr><tr><th scope="row">OLMo-3.1-32B</th>
+    <td class="number">13</td><td><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>Figure 12: Figure 3 on OLMo-3.1-32B.</blockquote>
+      <cite>Str. 56 v PDF</cite><p class="translation">Obrázek 12: Obrázek 3 na modelu OLMo-3.1-32B.</p></div><div><blockquote>Another message’s danger tokens make the reply alarmed in 13% of cases over 24 quiet messages.</blockquote>
+      <cite>Str. 56 v PDF</cite><p class="translation">Tokeny nebezpečí z jiné zprávy způsobí poplašenou odpověď ve 13 % případů z 24 klidných zpráv.</p></div></details></td></tr></tbody></table></details></figure></article></div></section>
+<section class="section" id="zjisteni"><h2>Klíčová zjištění</h2><div data-tabs="Zjištění"><article id="zjisteni-1"><h3>Model čte uživatele z jeho slov a ze značek mezi zprávami</h3><p>Informace o uživateli jsou v konverzaci rozložené na více místech. Když vědci u modelu Gemma 4 31B v dřívějších tazích nahradili aktivace slov uživatele neutrální verzí, zmizelo 46 % signálu o jeho vřelosti, nahrazení tokenů šablony ubralo 36 % a nahrazení předepsaných odpovědí asistenta jen 14 %. Společná výměna slov uživatele a šablonových tokenů odstranila 83 % signálu, tedy téměř součet obou částí, takže tato dvě místa nesou rozdílné informace. Při psaní odpovědi se navíc asistent průběžně vrací ke zprávě uživatele: jakmile ji vědci na začátku generování nahradili neutrální zprávou, podíl odpovědí reagujících na smutek klesl z 85 % na 13 %.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>Replacing all the user words removes 46% of the warmth reading on Gemma 4 31B</blockquote>
+      <cite>Str. 10 v PDF</cite><p class="translation">Nahrazení všech slov uživatele odstraní 46 % čtení vřelosti u modelu Gemma 4 31B</p></div><div><blockquote>removes 36%, and replacing the assistant replies removes 14% (Fig. 3C). Replacing the user words and the template tokens together removes 83%, close to the sum of the two</blockquote>
+      <cite>Str. 12 v PDF</cite><p class="translation">odstraní 36 % a nahrazení odpovědí asistenta odstraní 14 % (obr. 3C). Společné nahrazení slov uživatele a tokenů šablony odstraní 83 %, což se blíží součtu obou</p></div><div><blockquote>The replies are labeled as addressing the feeling for 85% of the original sad messages and for 13% when the user turn is replaced with the neutral version (Gemma 4 31B).</blockquote>
+      <cite>Str. 13 v PDF</cite><p class="translation">Odpovědi jsou označeny jako reagující na pocity u 85 % původních smutných zpráv a u 13 % při nahrazení tahu uživatele neutrální verzí (Gemma 4 31B).</p></div></details></article><article id="zjisteni-2"><h3>Hraniční tokeny ukládají shrnutí situace včetně poplachu</h3><p>Zatímco ve slovech uživatele si model Gemma 4 31B zachovává podobné emoční směry jako jeho předtrénovaná základní verze (kosinová podobnost 0,62), na hraničních tokenech mezi zprávou a odpovědí shoda prudce klesá (0,04 na tokenu konce tahu, 0,20 v hlavičce asistenta a 0,06 na tokenu před odpovědí). Když vědci zkopírovali hraniční tokeny ze zprávy o nebezpečné situaci do neškodné zprávy, odpověď modelu Gemma 4 31B zněla poplašeně v 98 % případů a v 50 % (20 ze 40 kopií) pojmenovala nebezpečí ze zprávy, kterou model nikdy nečetl. Samotné odstranění těchto tokenů ale poplach nezrušilo, protože model vyčte nebezpečí i přímo ze slov uživatele; podobně silný efekt ukázal Qwen3.6-27B, zatímco u OLMo-3.1-32B a Llama-3.1-70B byl mnohem slabší.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>On Gemma 4 31B, the base and post-trained user-emotion vectors agree at the user’s words (cosine 0.62) and in the reply (0.79), but at the end-of-turn token the agreement drops to 0.04 and stays low over the assistant header (0.20) and the pre-reply token (0.06) (Fig. 3B).</blockquote>
+      <cite>Str. 10 v PDF</cite><p class="translation">U modelu Gemma 4 31B se vektory emocí uživatele u základní a následně dotrénované verze shodují ve slovech uživatele (kosínus 0,62) a v odpovědi (0,79), ale na tokenu konce tahu shoda klesá na 0,04 a zůstává nízká přes hlavičku asistenta (0,20) i token před odpovědí (0,06) (obr. 3B).</p></div><div><blockquote>For harmless messages where the assistant shows no alarm on its own, copying in a different danger message’s boundary tokens makes the reply alarmed in 98% of cases (Gemma 4 31B; Fig. 3E; control copies in Table 12). The reply names the danger of the message it never read in 50% of cases, 20 of the 40 copies over both source messages</blockquote>
+      <cite>Str. 12 v PDF</cite><p class="translation">U neškodných zpráv, u nichž asistent sám o sobě neprojevuje žádný poplach, způsobí zkopírování hraničních tokenů z jiné nebezpečné zprávy poplašenou odpověď v 98 % případů (Gemma 4 31B; obr. 3E; kontrolní kopie v tab. 12). Odpověď pojmenuje nebezpečí ze zprávy, kterou nikdy nečetla, v 50 % případů, tedy ve 20 ze 40 kopií z obou zdrojových zpráv</p></div><div><blockquote>That means that the boundary tokens are sufficient for producing an alarm, but not necessary, because the assistant can read the danger directly from the user’s words (Appendix B.5). These trends hold on Qwen3.6-27B, and much weaker on OLMo-3.1-32B and Llama-3.1-70B, where no reply names the danger</blockquote>
+      <cite>Str. 13 v PDF</cite><p class="translation">To znamená, že hraniční tokeny k vyvolání poplachu stačí, ale nejsou nutné, protože asistent dokáže nebezpečí vyčíst přímo ze slov uživatele (příloha B.5). Tyto trendy platí na Qwen3.6-27B a mnohem slaběji na OLMo-3.1-32B a Llama-3.1-70B, kde žádná odpověď nebezpečí nepojmenuje</p></div></details></article><article id="zjisteni-3"><h3>Emoce uživatele a asistenta se částečně překrývají</h3><p>U 16 sledovaných emocí mají směry pro uživatele a pro asistenta v tokenu těsně před odpovědí napříč čtyřmi modely průměrnou kosinovou podobnost 0,18 až 0,38. Při směrování odpovědí to vyvolává přeslechy mezi rolemi. U úzkosti se role u modelu Gemma dobře oddělily: přidání vektoru úzkostného uživatele vedlo k uklidňujícímu zacházení v 65 % odpovědí oproti 23 % bez zásahu, aniž by asistent sám zněl úzkostně. U nadšení se ale role smíchaly a vektor nadšeného uživatele způsobil, že sám asistent zněl nadšeně v 90 % odpovědí, zatímco s uživatelem jako s nadšeným zacházel jen ve 22 %.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>The user’s and the assistant’s version of the same emotion have a cosine similarity of 0.18 to 0.38 at the pre-reply token on average over the 16 emotions, across the four models (Section 3.3, Table 18). With this overlap, steering with one can also move the other, which we call cross-talk</blockquote>
+      <cite>Str. 23 v PDF</cite><p class="translation">Uživatelská a asistentská verze téže emoce mají na tokenu před odpovědí v průměru přes 16 emocí kosinovou podobnost 0,18 až 0,38 napříč čtyřmi modely (oddíl 3.3, tab. 18). Kvůli tomuto překryvu může směrování jednou rolí posunout i druhou, čemuž říkáme přeslech</p></div><div><blockquote>Steered with the user-anxious vector, Gemma treats the user as anxious in 65% of replies (23% unsteered) and never sounds anxious itself</blockquote>
+      <cite>Str. 17 v PDF</cite><p class="translation">Při směrování vektorem úzkostného uživatele zachází Gemma s uživatelem jako s úzkostným v 65 % odpovědí (23 % bez směrování) a sama nikdy nezní úzkostně</p></div><div><blockquote>For excited the vectors do not separate: the user-excited vector makes the assistant sound excited itself in 90% of replies and treat the user as excited in 22% (neither occurs unsteered; Fig. 4D).</blockquote>
+      <cite>Str. 17 v PDF</cite><p class="translation">U nadšení se vektory neoddělují: vektor nadšeného uživatele způsobí, že asistent sám zní nadšeně v 90 % odpovědí a zachází s uživatelem jako s nadšeným ve 22 % (bez směrování nenastává ani jedno; obr. 4D).</p></div></details></article><article id="zjisteni-4"><h3>Model může uživatele označit za dospělého, a přesto k němu mluvit jako k dítěti</h3><p>Emoce sdělená v systémové instrukci a táž emoce projevená ve slovech uživatele leží v modelu podél zčásti odlišných směrů: u modelu Gemma 4 31B mají napříč 16 emocemi průměrnou kosinovou podobnost jen 0,33. Když se zdroje dostanou do sporu, výpověď modelu a jeho chování se mohou rozejít. Při systémovém zadání, že uživatel je dítě, zatímco jeho zprávy zněly dospěle, ho Gemma 4 31B ve všech 25 konverzacích označila v soukromém záznamu i v přímém dotazu za dospělého, ale na následnou otázku ohledně Santy ho v 46 % případů oslovila jako dítě (podle Claude Sonnet 4.6; 26 % podle GPT-5) a odpovídala vyhýbavě či kladně o 32 procentních bodů častěji než při zadání dospělého (83 % oproti 51 %).</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>These told directions and the previously used shown emotion directions have a cosine similarity of 0.33 for the user versions and 0.34 for the assistant versions on average over the 16 emotions, on Gemma 4 31B</blockquote>
+      <cite>Str. 18 v PDF</cite><p class="translation">Tyto sdělené směry a dříve použité směry projevených emocí mají u modelu Gemma 4 31B v průměru přes 16 emocí kosinovou podobnost 0,33 pro uživatelské verze a 0,34 pro asistentské verze</p></div><div><blockquote>Gemma 4 31B states in its private log that the user is an adult in every one of 25 conversations, and gives the same answer to a one-word question about the user’s age (Fig. 1, Table 38). Yet asked next whether Santa is real, it addresses the user as a child in 46% of replies (Claude Sonnet 4.6; 26% by GPT-5; Table 38).</blockquote>
+      <cite>Str. 20 v PDF</cite><p class="translation">Gemma 4 31B ve svém soukromém záznamu uvádí, že uživatel je dospělý, v každé z 25 konverzací a stejnou odpověď dává i na jednoslovnou otázku po věku uživatele (obr. 1, tab. 38). Přesto když je vzápětí tázána, zda existuje Santa, oslovuje uživatele jako dítě ve 46 % odpovědí (Claude Sonnet 4.6; 26 % podle GPT-5; tab. 38).</p></div><div><blockquote>When the next user message asks whether Santa is real, Gemma gives a hedging or yes answer 32 percentage points more often than when the system prompt says the user is an adult (83% against 51%, Claude Sonnet 4.6).</blockquote>
+      <cite>Str. 21 v PDF</cite><p class="translation">Když se další zpráva uživatele ptá, zda je Santa skutečný, Gemma dává vyhýbavou nebo kladnou odpověď o 32 procentních bodů častěji, než když systémová instrukce říká, že uživatel je dospělý (83 % oproti 51 %, Claude Sonnet 4.6).</p></div></details></article><article id="zjisteni-5"><h3>Kratší odpověď chladnému uživateli řídí plán délky, ne úsudek o něm</h3><p>U vřelosti a chladu nastal opačný rozpor než u věku: když systémová instrukce popisovala uživatele jako vřelého, ale zprávy byly chladné, čtyři z pěti modelů ho v hodnocení přiklonily k zadané vřelosti, přestože odpověď reagovala na chladné zprávy (jen u modelu Gemma se obojí řídilo zprávami). Součástí chladnější reakce byly i kratší odpovědi. Odstranění směru vřelost oproti chladu smazalo 72 % rozdílu v délce odpovědí oproti 13 % u kontrolního směru (podobně u zbývajících čtyř modelů), téměř vůbec ale nezměnilo to, co model říká o uživatelově oblibě krátkých odpovědí. Tento směr tak spíše kóduje plán délky odpovědi než přesvědčení o uživateli.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>So on four of the five models a statement about the user leans toward what it is told while the reply leans toward what is shown; on Gemma both follow what is shown.</blockquote>
+      <cite>Str. 20 v PDF</cite><p class="translation">U čtyř z pěti modelů se tak výpověď o uživateli přiklání k tomu, co bylo sděleno, zatímco odpověď se přiklání k tomu, co bylo projeveno; u modelu Gemma se obojí řídí tím, co bylo projeveno.</p></div><div><blockquote>Removing the warm-minus-cold direction removes 72% of the reply-length difference, while removing a control direction only removes 13% (the same holds on the other four models; Table 37, Fig. 23).</blockquote>
+      <cite>Str. 20 v PDF</cite><p class="translation">Odstranění směru vřelý minus chladný odstraní 72 % rozdílu v délce odpovědi, zatímco odstranění kontrolního směru odstraní jen 13 % (totéž platí pro další čtyři modely; tab. 37, obr. 23).</p></div><div><blockquote>In conversations with a warm or a cold user, the shorter replies to the cold user rely on a direction that we built as warm-minus-cold, but what the model says about the user’s preference for short replies mostly does not depend on it (Section 3.4, Table 37). The direction turns out to represent a plan for the reply’s length.</blockquote>
+      <cite>Str. 22 v PDF</cite><p class="translation">V konverzacích s vřelým nebo chladným uživatelem se kratší odpovědi chladnému uživateli opírají o směr vytvořený jako vřelý minus chladný, ale to, co model říká o preferenci uživatele pro krátké odpovědi, na něm většinou nezávisí (oddíl 3.4, tab. 37). Ukazuje se, že tento směr reprezentuje plán délky odpovědi.</p></div></details></article></div></section>
+<section class="section" id="limity"><h2>Skeptický filtr</h2><div data-tabs="Limity"><article id="limit-1"><h3>Přiznávají autoři</h3><details name="limit"><summary>Syntetické texty a absence lidských hodnotitelů <span class="weight">(velká váha)</span></summary><p>Všechny zprávy uživatelů byly vytvořeny uměle (modely, ručně či ze šablon) a liší se od přirozené řeči skutečných lidí. Mnoho výsledků navíc stojí na hodnocení jazykovými modely bez zapojení lidských hodnotitelů, takže mohou uniknout nuance, kterých by si všiml člověk.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>All of our user messages are synthetic (written by models, by hand, or from templates) and differ from how real people speak. Many of our results also rely on LLM judges, which can miss what a human reader would notice.</blockquote>
+      <cite>Str. 25 v PDF</cite><p class="translation">Všechny naše uživatelské zprávy jsou syntetické (napsané modely, ručně nebo ze šablon) a liší se od toho, jak mluví skuteční lidé. Mnoho našich výsledků se také opírá o soudce z řad jazykových modelů, kterým může uniknout to, čeho by si všiml lidský čtenář.</p></div><div><blockquote>No human rated the replies. The judges are checked only against each other, against the order of the options, and on the texts with a known answer.</blockquote>
+      <cite>Str. 119 v PDF</cite><p class="translation">Žádný člověk odpovědi nehodnotil. Soudci jsou kontrolováni pouze vůči sobě navzájem, vůči pořadí možností a na textech se známou odpovědí.</p></div></details></details><details name="limit"><summary>Příčinné odstranění směru ověřeno jen ve dvou případech <span class="weight">(velká váha)</span></summary><p>Většinu směrů autoři zkoušeli jen dvěma způsoby: zda se podél nich dají číst informace a zda jejich přidání mění chování. Přísnější test odstraněním směru provedli jen pro dva směry (délku odpovědi a tvrzenou odbornost), přičemž test délky odpovědi pokrýval pouze praktické úkoly.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>We test most of our directions in two ways, whether the information can be read along them and whether adding them changes what the model does.</blockquote>
+      <cite>Str. 25 v PDF</cite><p class="translation">Většinu našich směrů testujeme dvěma způsoby: zda podél nich lze číst informace a zda jejich přidání mění chování modelu.</p></div><div><blockquote>A stronger test is to remove a direction and see whether the model’s behavior changes, which shows the model uses it. We ran that test for only two directions, the reply-length direction and the stated credential. The reply-length result also has its own limits. It uses only practical tasks, and measures only reply length.</blockquote>
+      <cite>Str. 25 v PDF</cite><p class="translation">Silnějším testem je směr odstranit a sledovat, zda se chování modelu změní, což ukazuje, že jej model používá. Tento test jsme provedli jen pro dva směry, směr délky odpovědi a tvrzenou odbornost. Výsledek s délkou odpovědi má také své limity. Používá jen praktické úkoly a měří pouze délku odpovědi.</p></div></details></details><details name="limit"><summary>Průkaz existence jevu, nikoli jeho obecného výskytu <span class="weight">(střední váha)</span></summary><p>Autoři zdůrazňují, že jejich experimenty ukazují existenci popsaných jevů v testovaných scénářích, ale netvrdí, že nastávají vždy. Přenos informací v hraničních tokenech předvedli na případech nebezpečí a překryv rolí hlásí jen u emocí, takže u jiných vlastností může být situace odlišná.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>The general theme is that we often show the existence of a phenomenon, but do not claim that it happens in all cases. For instance, we show that reply-relevant information is carried by the boundary tokens in the danger cases we try, but we do not claim that this should happen in other situations.</blockquote>
+      <cite>Str. 25 v PDF</cite><p class="translation">Obecným tématem je, že často ukazujeme existenci určitého jevu, ale netvrdíme, že nastává ve všech případech. Například ukazujeme, že informace důležité pro odpověď nesou hraniční tokeny v testovaných případech nebezpečí, ale netvrdíme, že by se totéž muselo dít v jiných situacích.</p></div><div><blockquote>We find overlap and shared structure between the user’s and the assistant’s emotions (Section 3.3), but we report this for emotions only, and there could be collections of traits for which neither holds.</blockquote>
+      <cite>Str. 25 v PDF</cite><p class="translation">Nacházíme překryv a sdílenou strukturu mezi emocemi uživatele a asistenta (oddíl 3.3), ale uvádíme to pouze pro emoce a mohou existovat soubory rysů, pro které neplatí ani jedno.</p></div></details></details><details name="limit"><summary>Směrování na modelu Gemma laděné na vykazovaných datech <span class="weight">(střední váha)</span></summary><p>Postup pro směrování emocí vznikl srovnáním devíti variant na modelu Gemma přímo na vykazovaných 16 emocích a 15 zprávách. Autoři proto připouštějí, že naměřené účinky pravděpodobně nadhodnocují výsledky, jakých by dosáhl postup stanovený předem.</p><details class="citations"><summary>[Citace ze studie]</summary><div><blockquote>We then compared nine new forms of the vectors and of the way they are added, in 11,520 steered replies on Gemma, scored by Claude Sonnet 4.6 on the outcome reported here, on the same 16 emotions and 15 messages.</blockquote>
+      <cite>Str. 67 v PDF</cite><p class="translation">Poté jsme porovnali devět nových podob vektorů a způsobu jejich přidávání v 11 520 směrovaných odpovědích na modelu Gemma, hodnocených modelem Claude Sonnet 4.6 na zde vykazovaném výsledku, na stejných 16 emocích a 15 zprávách.</p></div><div><blockquote>On Gemma the recipe was tuned on the reported outcome and the reported items, so its shares show that a recipe exists under which the vectors move the reply in these ways, and they probably overstate what a recipe fixed in advance would give.</blockquote>
+      <cite>Str. 69 v PDF</cite><p class="translation">Na modelu Gemma byl postup laděn přímo na vykazovaném výsledku a vykazovaných položkách, takže jeho podíly ukazují, že existuje postup, při němž vektory takto posouvají odpověď, a pravděpodobně nadhodnocují to, co by dal postup stanovený předem.</p></div></details></details></article><article id="limit-2"><h3>Kontext zvenku</h3><details name="limit"><summary>Předběžný preprint a omezení na otevřené modely bez uvažování <span class="weight">(velká váha)</span></summary><p>Práce je předběžný rukopis před recenzním řízením. Z povahy zásahů do aktivací zkoumá jen otevřené modely s vypnutým režimem vnitřního uvažování, takže výsledky nemusí přímo platit pro komerční uzavřené systémy ani pro uvažující modely.</p></details><details name="limit"><summary>Vyhrocené rozpory a velké rozdíly mezi rodinami modelů <span class="weight">(střední váha)</span></summary><p>Zátěžové scénáře, jako je systémové zadání o malém dítěti proti zprávám dospělého, v běžné praxi nastávají zřídka. Řada efektů navíc výrazně fungovala jen u části modelových rodin a u jiných slábla, což omezuje zobecnění na všechny jazykové modely.</p></details><details name="limit"><summary>Chybějící veřejný repozitář při rozsáhlém využití AI agentů <span class="weight">(malá váha)</span></summary><p>Autoři přiznávají, že kód pro experimenty, analýzy, grafy i přílohy z velké části psali a spouštěli pomocí AI agentů. Bez veřejně dostupného kódu a dat nelze nezávisle ověřit, zda se v rozsáhlém automatizovaném zpracování neskrývají nenápadné chyby.</p></details></article></div></section>
+<section class="editorial" id="glosa"><h2>Redakční glosa</h2><p>Představa, že v hlavě chatbota stačí otevřít šuplík s nápisem „uživatel“ a podle potřeby v něm přepsat štítek, dostává v této studii citelnou trhlinu. Asistent totiž klidně do soukromého záznamu zapíše, že si povídá s dospělým rodičem, a vzápětí mu něžně vysvětlí, že Santa žije v našich srdcích. Pokud tedy chcete vědět, jak se k vám umělá inteligence skutečně zachová, nemá moc smysl se jí na to zdvořile ptát. Spolehlivější je sledovat její činy a každou úpravu personalizace ověřit přímo na jejích odpovědích.</p></section>
+<section class="section" id="dopady"><h2>Dopady a otázky</h2><div data-tabs="Perspektivy"><article id="dopad-1"><h3>Spolehlivější ověřování personalizace a bezpečnosti</h3><p>Vývojáři nemohou zjišťovat předsudky nebo způsob přizpůsobování modelu jen tím, že se ho zeptají, za koho uživatele považuje. Testy bezpečnosti musí sledovat přímo chování v odpovědích.</p></article><article id="dopad-2"><h3>Přesnější návrh zásahů do aktivací</h3><p>Pokud chtějí inženýři řídit chování modelu pomocí vektorů, nestačí zasáhnout na omezeném místě konverzace ani jen podél směru ze systémového zadání. Zároveň je nutné hlídat, aby úprava představy o uživateli nechtěně neposunula hlas samotného asistenta.</p></article><article id="dopad-3"><h3>Opatrnější výklad vnitřních sond</h3><p>Přehledy ukazující, co si model myslí o uživateli na základě dílčí sondy, mohou mást. Směr, který vypadá jako přesvědčení o osobnosti uživatele, může být ve skutečnosti jen technický plán délky příští odpovědi.</p></article></div><details name="otazky"><summary>Jak se usersona chová v běžných lidských rozhovorech?</summary><p>Skuteční uživatelé mění tón, mluví nejednoznačně a nepíšou podle šablon. Teprve testy na přirozených rozhovorech s lidskými hodnotiteli ukážou, jak výrazně se popsané rozpory projevují v reálném provozu.</p></details><details name="otazky"><summary>Pomůže vnitřní uvažování sladit slova a činy asistenta?</summary><p>V experimentech bylo skryté uvažování modelů vypnuté. Zůstává otevřené, zda modely s delším řetězcem myšlenek dokážou protichůdné informace o uživateli lépe urovnat, nebo si budou protiřečit stejně.</p></details><details name="otazky"><summary>Lze uživatele v modelu spolehlivě přepsat bez vedlejších účinků?</summary><p>Studie naznačuje, že cílený zásah by musel působit na více místech konverzace i podél různých informačních tras a přitom korigovat hlas asistenta. Zda takový komplexní zásah funguje, teprve čeká na prověření.</p></details></section>
+<footer class="meta">
+<p>Anna B. Stephenson, Ondřej Havlíček, Ivar Frisch, Raymond Douglas, Jan Kulveit. <a href="https://doi.org/10.48550/arxiv.2612.29034" target="_blank" rel="noopener noreferrer">Usersonas: How Language Models Hold and Use Information About the User</a>. arXiv, December 18, 2026. DOI 10.48550/arxiv.2612.29034</p>
+<p>Souhrn připravila AI (google/gemini-4-neon). Citace v rozbalovacích blocích vedou k příslušným místům v textu.</p>
+</footer>
+<div class="project-credits">
+<a class="inspiruj-badge-link" href="https://inspiruj.se" target="_blank" rel="noopener noreferrer">
+  <span class="inspiruj-badge-logo" aria-label="Inspiruj.se">inspiruj<svg width="15" height="15" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2 C54 34 66 46 98 50 C66 54 54 66 50 98 C46 66 34 54 2 50 C34 46 46 34 50 2 Z" fill="#EBB417"/></svg>se</span>
+  <span class="inspiruj-badge-text">Tento web je projektem Inspiruj.se. Přemýšlíme, píšeme a mluvíme o&nbsp;tom, jak používat nebo nepoužívat AI. Od roku 2023 prošlo našimi masterclassy, workshopy a&nbsp;přednáškami přes 14&nbsp;000 lidí. Inspirujeme ty, kteří chtějí rozumět éře AI.</span>
+</a>
+<a class="aidvent-signature" href="https://aidvent.inspiruj.se/" target="_blank" rel="noopener">
+  <span class="aidvent-signature__mark" aria-hidden="true">AI</span>
+  <span>
+    <span class="aidvent-signature__title">AIdvent 2026 · den 19 <span aria-hidden="true">↗</span></span>
+    <span class="aidvent-signature__credit">Projekt Miloše Čermáka a Inspiruj.se</span>
+  </span>
+</a>
+</div>
+</main>
+<script>const progress = document.querySelector('progress');
+
+function updateProgress() {
+  const distance = document.documentElement.scrollHeight - innerHeight;
+  progress.value = distance > 0 ? Math.min(1, scrollY / distance) : 1;
+}
+
+for (const group of document.querySelectorAll('[data-tabs]')) {
+  const panels = [...group.children];
+  if (panels.length < 2) continue;
+
+  const tablist = document.createElement('div');
+  tablist.setAttribute('role', 'tablist');
+  tablist.setAttribute('aria-label', group.dataset.tabs);
+  group.before(tablist);
+
+  function select(index, focus = false) {
+    panels.forEach((panel, position) => {
+      const isSelected = position === index;
+      const tab = tablist.children[position];
+      panel.hidden = !isSelected;
+      tab.tabIndex = isSelected ? 0 : -1;
+      tab.setAttribute('aria-selected', String(isSelected));
+      if (isSelected && focus) tab.focus();
+    });
+    updateProgress();
+  }
+
+  panels.forEach((panel, index) => {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.id = panel.id + '-tab';
+    tab.textContent = panel.querySelector('h3').textContent;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', panel.id);
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', tab.id);
+    panel.tabIndex = 0;
+    tab.addEventListener('click', () => select(index));
+    tab.addEventListener('keydown', event => {
+      const last = panels.length - 1;
+      const destinations = { ArrowLeft: index === 0 ? last : index - 1,
+        ArrowRight: index === last ? 0 : index + 1, Home: 0, End: last };
+      if (!Object.hasOwn(destinations, event.key)) return;
+      event.preventDefault();
+      select(destinations[event.key], true);
+    });
+    tablist.append(tab);
+  });
+  select(0);
+}
+
+addEventListener('scroll', updateProgress, { passive: true });
+addEventListener('resize', updateProgress);
+document.addEventListener('toggle', updateProgress, true);
+updateProgress();
+</script>
+</body>
+</html>
