@@ -19,7 +19,7 @@ body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.55 v
 .masthead span:last-child { color: var(--muted); font: .78rem/1.1 ui-monospace, monospace; }
 .workspace { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); gap: clamp(1.5rem, 7vw, 6rem); padding-block: clamp(2.25rem, 7vw, 5.25rem); }
 .intro h1 { max-width: 9ch; margin: 0 0 1rem; font: 500 clamp(3.1rem, 7.6vw, 6.3rem)/.96 var(--serif); letter-spacing: -.067em; }
-.intro p { max-width: 32ch; margin: 0; color: var(--muted); font-size: 1.05rem; }
+.intro p { max-width: 32ch; margin: 0 0 .8rem; color: var(--muted); font-size: 1.05rem; }
 .editor { min-width: 0; background: var(--white); border: 1px solid var(--line); border-top: 3px solid var(--blue); padding: clamp(1rem, 3.1vw, 2rem); }
 .sources { padding: 0; min-width: 0; margin: 0 0 1.15rem; border: 0; }
 .sources legend { font: 600 1.3rem/1.15 var(--serif); margin-bottom: .7rem; }
@@ -51,6 +51,57 @@ a { color: var(--blue); text-underline-offset: .15em; }
 .result-head h2 { margin: 0; font: 500 clamp(1.65rem, 4vw, 2.3rem)/1.15 var(--serif); }
 .result-head p { margin: .3rem 0 0; color: var(--muted); font-size: .84rem; }
 iframe { display: block; width: 100%; height: min(70vh, 730px); min-height: 25rem; border: 1px solid var(--line); background: var(--white); }
+.site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1.25rem; padding-block: 1.5rem 2.5rem; border-top: 1px solid var(--line); }
+/* Box Inspiruj.se a podpis AIdventu (den 19), stejné jako na ostatních projektech. */
+.inspiruj-badge-link { display: block; max-width: 560px; padding: 26px clamp(20px, 5vw, 30px); background: #fff; border: 1px solid #dedbd5; border-radius: 16px; color: #1a1815; font-family: system-ui, sans-serif; line-height: 1.55; text-decoration: none; }
+.inspiruj-badge-link:hover { border-color: #a6a199; }
+.inspiruj-badge-logo { display: inline-flex; align-items: center; font-weight: 500; font-size: 1.375rem; letter-spacing: -.025em; }
+.inspiruj-badge-logo svg { flex: none; margin: 0 3px; }
+.inspiruj-badge-text { display: block; margin-top: 10px; font-size: 1rem; }
+a.aidvent-signature {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  max-inline-size: 100%;
+  min-block-size: 2.65rem;
+  box-sizing: border-box;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #d2c8b6;
+  border-radius: 0.35rem;
+  background: #f3ecdc;
+  color: #1c1a17;
+  font: 600 0.8125rem/1.2 system-ui, sans-serif;
+  letter-spacing: normal;
+  text-align: left;
+  text-decoration: none;
+  text-transform: none;
+  vertical-align: middle;
+}
+
+.aidvent-signature__mark {
+  flex: none;
+  color: #c4301c;
+  font: italic 700 1.45rem/1 Caveat, "Segoe Print", "Bradley Hand", cursive;
+  transform: rotate(-8deg);
+}
+
+.aidvent-signature__credit {
+  display: block;
+  margin-top: 0.12rem;
+  color: #52473d;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+a.aidvent-signature:hover .aidvent-signature__title {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+a.aidvent-signature:focus-visible {
+  outline: 2px solid #c4301c;
+  outline-offset: 2px;
+}
 @media (max-width: 730px) {
   .workspace { grid-template-columns: 1fr; }
   .intro h1 { max-width: none; }
