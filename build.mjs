@@ -13,7 +13,8 @@ const pdf = new URL('node_modules/pdfjs-dist/', root);
 const pdfOutput = new URL('pdfjs/', output);
 await mkdir(pdfOutput);
 const pdfAssets = [
-  ['build/pdf.mjs', 'pdf.mjs'], ['build/pdf.worker.mjs', 'pdf.worker.mjs'], ['LICENSE', 'LICENSE'],
+  // Sestava legacy funguje i ve starších prohlížečích, které neznají nejnovější metody JavaScriptu.
+  ['legacy/build/pdf.min.mjs', 'pdf.mjs'], ['legacy/build/pdf.worker.min.mjs', 'pdf.worker.mjs'], ['LICENSE', 'LICENSE'],
   ['cmaps', 'cmaps'], ['standard_fonts', 'standard_fonts'],
 ];
 await Promise.all([

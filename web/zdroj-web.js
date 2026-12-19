@@ -15,7 +15,6 @@ async function readPdf(pdfFile, url = '') {
     cMapUrl: new URL('cmaps/', pdfAssets).href,
     standardFontDataUrl: new URL('standard_fonts/', pdfAssets).href,
     useWasm: false,
-    isEvalSupported: false,
   });
   try {
     const pdf = await loading.promise;
@@ -28,6 +27,9 @@ async function readPdf(pdfFile, url = '') {
       page.cleanup();
     }
     return { parts, url, doi: headerDoi(parts[0]?.text || ''), pdf: pdfFile };
+  } catch (error) {
+    throw new Error(error.name === 'PasswordException'
+      ? 'PDF je chráněné heslem. Ulož kopii bez hesla a vlož ji znovu.' : 'PDF se nepodařilo přečíst. Soubor může být poškozený.');
   } finally {
     await loading.destroy();
   }
@@ -40,9 +42,14 @@ function fromText(text, url = '') {
 async function responseBytes(response) {
   let size = 0;
   const chunks = [];
-  for await (const chunk of response.body) {
+  // Starší Safari neumí procházet tělo odpovědi cyklem for await.
+  const reader = response.body.getReader();
+  for (let { done, value: chunk } = await reader.read(); !done; { done, value: chunk } = await reader.read()) {
     size += chunk.length;
-    if (size > MAX_FILE) throw new Error('Zdroj přesahuje limit 25 MB.');
+    if (size > MAX_FILE) {
+      await reader.cancel();
+      throw new Error('Zdroj přesahuje limit 25 MB.');
+    }
     chunks.push(chunk);
   }
   const data = new Uint8Array(size);
@@ -85,6 +92,13 @@ function readHtml(html) {
   return { parts, doi, linkedPdf };
 }
 
+// Stránky arXivu prohlížeči čtení zakazují, samotná PDF ho povolují.
+function arxivPdf(url) {
+  const id = url.match(/^https:\/\/doi\.org\/10\.48550\/arxiv\.(.+)$/i)?.[1]
+    || url.match(/^https:\/\/(?:www\.)?arxiv\.org\/(?:abs|html|pdf)\/([^?#]+)/i)?.[1];
+  return id ? 'https://arxiv.org/pdf/' + id.replace(/\.pdf$/i, '') : '';
+}
+
 async function download(url, fetcher, allowLinkedPdf = true) {
   const response = await fetcher(url, { credentials: 'omit', signal: AbortSignal.timeout(25_000) });
   if (!response.ok || !response.body) throw new Error(`Zdroj odpověděl kódem ${response.status}.`);
@@ -93,27 +107,26 @@ async function download(url, fetcher, allowLinkedPdf = true) {
   const type = response.headers.get('content-type') || '';
   const doi = doiFrom(url);
   const page = new URL(resolved);
-  const arxiv = page.hostname === 'arxiv.org' && page.pathname.match(/^\/(abs|pdf)\/(.+)$/);
-  const arxivDoi = arxiv ? doiFrom('10.48550/arXiv.' + arxiv[2].replace(/(?:v\d+)?(?:\.pdf)?$/, '')) : '';
+  const arxiv = page.hostname === 'arxiv.org' && page.pathname.match(/^\/pdf\/(.+)$/);
+  const arxivDoi = arxiv ? doiFrom('10.48550/arXiv.' + arxiv[1].replace(/(?:v\d+)?(?:\.pdf)?$/, '')) : '';
   if (new TextDecoder().decode(data.subarray(0, 5)) === '%PDF-') {
     const pdf = await readPdf(new File([data], 'studie.pdf', { type: 'application/pdf' }), resolved);
-    return { ...pdf, doi: doi || arxivDoi || pdf.doi, publishedDoi: arxiv && pdf.doi };
+    return { ...pdf, doi: doi || arxivDoi || pdf.doi, publishedDoi: arxiv ? pdf.doi : '' };
   }
   const text = new TextDecoder().decode(data);
   if (type.startsWith('text/plain')) return fromText(text, resolved);
   const article = readHtml(text);
-  const pdfUrl = webUrl(article.linkedPdf || (arxiv?.[1] === 'abs' ? '/pdf/' + arxiv[2] : ''), resolved);
-  const articleDoi = doi || arxivDoi || article.doi;
-  const publishedDoi = arxiv ? article.doi : '';
+  const pdfUrl = article.linkedPdf ? webUrl(article.linkedPdf, resolved) : '';
+  const articleDoi = doi || article.doi;
   if (allowLinkedPdf && pdfUrl && pdfUrl !== resolved) {
     try {
       const pdf = await download(pdfUrl, fetcher, false);
-      if (enoughText(pdf)) return { ...pdf, url: resolved, doi: articleDoi || pdf.doi, publishedDoi };
+      if (enoughText(pdf)) return { ...pdf, url: resolved, doi: articleDoi || pdf.doi };
     } catch (error) {
       if (!enoughText(article)) throw error;
     }
   }
-  return { parts: article.parts, url: resolved, doi: articleDoi, publishedDoi };
+  return { parts: article.parts, url: resolved, doi: articleDoi };
 }
 
 export async function loadWebSource(input, fetcher = fetch) {
@@ -129,8 +142,9 @@ export async function loadWebSource(input, fetcher = fetch) {
   if (!url) throw new Error('Zadej DOI nebo veřejný odkaz začínající na https://.');
   let source;
   try {
-    source = await download(url, fetcher);
+    source = await download(arxivPdf(url) || url, fetcher);
   } catch (error) {
+    if (error.name === 'TimeoutError') throw new Error('Zdroj neodpověděl včas. Stáhni PDF a nahraj ho ze souboru.');
     throw new Error(error instanceof TypeError ? 'Prohlížeč nemohl otevřít odkaz. Stáhni PDF a nahraj ho ze souboru.' : `${NO_TEXT} ${error.message}`);
   }
   return validateSource(source);
