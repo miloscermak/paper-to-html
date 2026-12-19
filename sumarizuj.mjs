@@ -1,5 +1,6 @@
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { DEFAULT_MODEL } from './obsah.mjs';
@@ -43,15 +44,17 @@ async function main() {
   const doi = doiFrom(values.doi);
   if (values.doi && !doi) throw new Error('Zkontroluj formát DOI. Má začínat číslem 10.');
   if (values.vystup && !/\.html$/i.test(values.vystup)) throw new Error('Výstupní soubor musí mít příponu .html.');
+  // Kontrola předem, aby placené zpracování neskončilo bez uloženého souboru.
+  if (values.vystup && existsSync(resolve(values.vystup))) throw new Error('Výstupní soubor už existuje. Zvol jiný název.');
+  const dir = values.vystup ? dirname(resolve(values.vystup)) : fileURLToPath(new URL('./vystupy/', import.meta.url));
+  await mkdir(dir, { recursive: true });
   const model = values.model || process.env.PAPER_MODEL || DEFAULT_MODEL;
   const { html, study, usage } = await summarize(positionals[0], { doi, model, apiKey });
   if (study.omitted) console.error(`Vynechané položky nebo citace bez ověřitelné opory: ${study.omitted}.`);
-  const dir = fileURLToPath(new URL('./vystupy/', import.meta.url));
   if (study.missingSections.length) console.error(`Částečné shrnutí. Chybí doklady pro části ${study.missingSections.join(', ')}.`);
   if (!study.originalTitle) console.error('Název studie ověř před sdílením podle originálu.');
   const baseName = fileName(study.originalTitle || study.headline);
   let destination = values.vystup ? resolve(values.vystup) : resolve(dir, baseName + '.html');
-  if (!values.vystup) await mkdir(dir, { recursive: true });
 
   // Zápis přes wx chrání už hotový výstup i při souběžných spuštěních.
   for (let index = 2; ; index++) {
@@ -60,8 +63,7 @@ async function main() {
       break;
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
-      if (values.vystup) throw new Error(`Soubor už existuje. Zvol jiný název než ${destination}.`);
-      destination = resolve(dir, `${baseName}-${index}.html`);
+      destination = values.vystup ? resolve(values.vystup).replace(/\.html$/i, `-${index}.html`) : resolve(dir, `${baseName}-${index}.html`);
     }
   }
   if (usage) {

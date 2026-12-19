@@ -32,11 +32,11 @@ async function run(program, args, input) {
   });
 }
 
-async function fromPdf(data, { filename = 'studie.pdf', url = '', doi = '' } = {}) {
+async function fromPdf(data, { filename = 'studie.pdf', url = '' } = {}) {
   const text = await run('pdftotext', ['-layout', '-enc', 'UTF-8', '-', '-'], data);
   const pages = text.split('\f').map((page, index) => ({ label: `Str. ${index + 1} v PDF`, text: page.trim() }));
   return {
-    parts: pages.filter(page => page.text), url, doi: headerDoi(text) || doi,
+    parts: pages.filter(page => page.text), url, doi: headerDoi(text),
     pdf: new File([data], filename, { type: 'application/pdf' }),
   };
 }
@@ -67,8 +67,8 @@ async function fromUrl(url, fetcher, allowPdfLink = true) {
   const arxivId = pageUrl.hostname === 'arxiv.org' && pageUrl.pathname.match(/^\/(?:abs|pdf)\/(.+)$/)?.[1];
   const arxivDoi = arxivId ? doiFrom('10.48550/arXiv.' + arxivId.replace(/(?:v\d+)?(?:\.pdf)?$/, '')) : '';
   if (data.subarray(0, 5).toString() === '%PDF-') {
-    const pdf = await fromPdf(data, { url: resolvedUrl, doi });
-    return arxivDoi ? { ...pdf, doi: arxivDoi, publishedDoi: pdf.doi } : pdf;
+    const pdf = await fromPdf(data, { url: resolvedUrl });
+    return { ...pdf, doi: doi || arxivDoi || pdf.doi, publishedDoi: arxivDoi ? pdf.doi : '' };
   }
   if (type.startsWith('text/plain')) return plainSource(data, resolvedUrl);
   const { metadata, sections } = JSON.parse(await run('python3', [fileURLToPath(new URL('./html_source.py', import.meta.url))], data));
@@ -97,7 +97,8 @@ export async function loadSource(input, fetcher = fetch) {
     try {
       source = await fromUrl(url, fetcher);
     } catch (error) {
-      throw new Error(`${NO_TEXT} ${error.message}`);
+      const reason = error.name === 'TimeoutError' ? 'Zdroj neodpověděl včas.' : error.message;
+      throw new Error(`${NO_TEXT} ${reason}`);
     }
   } else {
     const file = resolve(input);
