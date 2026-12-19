@@ -7,6 +7,12 @@ function escape(text) {
 }
 const prose = text => escape(String(text ?? '').replaceAll('—', '–'));
 const paragraph = text => `<p>${prose(text)}</p>`;
+const external = url => `href="${escape(url)}" target="_blank" rel="noopener noreferrer"`;
+const noticeNames = {
+  correction: 'oprava', corrigendum: 'oprava', erratum: 'oprava', addendum: 'dodatek', clarification: 'upřesnění',
+  expression_of_concern: 'redakce časopisu vyjádřila pochybnosti', new_version: 'nová verze', new_edition: 'nové vydání',
+  published_version: 'vydaná verze',
+};
 const formatNumber = new Intl.NumberFormat('cs', { maximumSignificantDigits: 16 });
 
 function citations(items) {
@@ -59,18 +65,18 @@ function kpis(charts) {
 export function renderPage(study, source, publication, { css, script, model }) {
   const url = publicUrl(source.doi ? doiUrl(source.doi) : source.url);
   const title = prose(study.originalTitle);
-  const sourceTitle = url ? `<a href="${escape(url)}">${title || 'Odkaz na studii'}</a>` : title;
+  const sourceTitle = url ? `<a ${external(url)}>${title || 'Odkaz na studii'}</a>` : title;
   const authors = study.authors.join(', ');
   const metadata = [authors, study.publication, study.date].filter(Boolean).join(' · ');
   const bibliography = [prose(authors), sourceTitle, prose([study.publication, study.date].filter(Boolean).join(', ')),
     source.doi ? 'DOI ' + prose(source.doi) : ''].filter(Boolean).join('. ');
   const noticeLinks = publication.notices.map(notice => {
-    const label = prose(notice.type);
-    return notice.doi ? `<a href="${escape(doiUrl(notice.doi))}">${label}</a>` : label;
+    const label = prose(noticeNames[notice.type.toLowerCase().replace(/[\s-]/g, '_')] || notice.type);
+    return notice.doi ? `<a ${external(doiUrl(notice.doi))}>${label}</a>` : label;
   });
   const status = [prose(publication.status), noticeLinks.join(', '),
     publication.usedPublished ? 'Zpracována vydaná verze, kterou registr propojuje s preprintem.' : ''].filter(Boolean).join(' ');
-  const kind = publication.type === 'posted-content' ? 'preprint' : study.publicationKind;
+  const kind = /^(?:posted-content|preprint)$/i.test(publication.type) ? 'preprint' : study.publicationKind;
   const sections = [];
   const section = (id, title, content) => { if (content) sections.push({ id, title, content }); };
 
