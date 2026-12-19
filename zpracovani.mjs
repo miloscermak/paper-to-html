@@ -20,7 +20,7 @@ export async function summarizeSource(input, {
   let publication = await checkPublication(source, fetcher);
 
   function assertNotRetracted() {
-    const retraction = publication.notices.find(notice => /retract|withdraw/i.test(notice.type));
+    const retraction = publication.notices.find(notice => /retract|withdraw|removal/i.test(notice.type));
     if (retraction) {
       throw new Error('Registr eviduje stažení studie.' + (retraction.doi ? ' Oznámení ' + doiUrl(retraction.doi) : ''));
     }

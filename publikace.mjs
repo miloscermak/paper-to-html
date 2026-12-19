@@ -17,13 +17,15 @@ export function doiFrom(value = '') {
   return /^10\.\d{4,9}\/[^\s<>"]+$/i.test(doi) ? doi.toLowerCase() : '';
 }
 
+export const isArxiv = doi => doi.startsWith('10.48550/arxiv.');
+
 export function doiUrl(doi) {
   return 'https://doi.org/' + doi.split('/').map(encodeURIComponent).join('/');
 }
 
 export function headerDoi(text) {
   const header = text.split(/^\s*(?:abstract|abstrakt|souhrn|introduction|úvod)\b/im)[0].slice(0, 2500);
-  const match = header.match(/(?:https?:\/\/(?:dx\.)?doi\.org\/|\bdoi\s*:\s*)(10\.\d{4,9}\/[^\s<>"]+)/i);
+  const match = header.match(/(?:https?:\/\/(?:dx\.)?doi\.org\/|\bdoi\s*:?\s*)(10\.\d{4,9}\/[^\s<>"]+)/i);
   return doiFrom(match?.[1]?.replace(/[.,;]+$/, ''));
 }
 
@@ -73,11 +75,16 @@ export async function checkPublication(source, fetcher = fetch) {
     const published = data.relatedIdentifiers?.find(item =>
       item.relationType === 'IsPreprintOf' && item.relatedIdentifierType === 'DOI'
       && doiFrom(item.relatedIdentifier) && doiFrom(item.relatedIdentifier) !== doi);
+    // ArXiv značí vydanou verzi vztahem IsVersionOf. Jinde tenhle vztah znamená jen další verzi záznamu.
+    const journal = isArxiv(doi) && !version && data.relatedIdentifiers?.find(item =>
+      item.relationType === 'IsVersionOf' && item.relatedIdentifierType === 'DOI' && doiFrom(item.relatedIdentifier));
     return {
       ...result,
+      notices: journal ? [{ type: 'published_version', doi: doiFrom(journal.relatedIdentifier) }] : [],
       publishedDoi: version || doiFrom(published?.relatedIdentifier),
-      type: data.types?.resourceTypeGeneral || '',
-      status: 'DOI je v DataCite. Opravy a stažení u vydavatele zůstávají k ověření.',
+      type: isArxiv(doi) ? 'Preprint' : data.types?.resourceTypeGeneral || '',
+      status: journal ? 'Shrnutí vychází z preprintu. ArXiv k němu uvádí vydanou verzi, která se může lišit.'
+        : 'DOI je v DataCite. Opravy a stažení u vydavatele zůstávají k ověření.',
     };
   } catch {
     return { ...result, status: 'Registr DOI právě neodpověděl. Stav publikace zůstává k ověření.' };
