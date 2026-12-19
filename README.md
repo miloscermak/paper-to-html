@@ -2,7 +2,7 @@
 
 Z vědecké studie vznikne české klikací HTML. Shrnutí obsahuje posouzení, jak moc výsledkům věřit, metodiku, zjištění s doslovnými citacemi, limity a grafy tam, kde má studie srovnatelná data. Výsledný soubor funguje i bez internetu.
 
-Aplikace běží na [paper-to-html.inspiruj.se](https://paper-to-html.inspiruj.se/), ukázka hotové stránky na [userpersonas.inspiruj.se](https://userpersonas.inspiruj.se/). Ukázka je ve složce `ukazka` a má na Netlify vlastní web, `npm run build` ji nenasazuje.
+Aplikace běží na [paper-to-html.inspiruj.se](https://paper-to-html.inspiruj.se/), ukázka hotové stránky na [userpersonas-inspiruj.netlify.app](https://userpersonas-inspiruj.netlify.app/). Ukázka je ve složce `ukazka` a má na Netlify vlastní web, `npm run build` ji nenasazuje.
 
 ## Web na Netlify
 
