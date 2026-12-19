@@ -460,3 +460,26 @@ test('na první straně PDF najde DOI pod abstraktem i razítko arXivu, nejasné
   assert.ok(titleMatches('Reading with a <i>View</i> ', { parts }));
   assert.ok(!titleMatches('A Different Study Title', { parts }));
 });
+
+test('dlouhý text zpracuje až po potvrzení, příliš dlouhý odmítne s počtem znaků', async () => {
+  const run = async (length, confirmLong) => {
+    let asked = 0;
+    const result = summarize('https://example.test/dlouha', {
+      model: DEFAULT_MODEL, apiKey: 'test-key', log: () => {},
+      confirmLong: () => { asked++; return confirmLong; },
+      fetcher: async url => {
+        if (url.includes('example.test')) return new Response(sourceText.padEnd(length, ' dlouhý text'), { headers: { 'content-type': 'text/plain' } });
+        if (url.includes('openrouter.ai')) {
+          assert.ok(confirmLong, 'Bez souhlasu se model nesmí volat.');
+          return response(example());
+        }
+        return new Response('', { status: 404 });
+      },
+    });
+    return { error: await result.then(() => '', error => error.message), asked };
+  };
+  assert.equal((await run(5_000, true)).asked, 0);
+  assert.deepEqual(await run(600_000, true), { error: '', asked: 1 });
+  assert.match((await run(600_000, false)).error, /nic neposlalo/);
+  assert.match((await run(1_300_000, true)).error, /nejvýš 1\s200\s000/);
+});

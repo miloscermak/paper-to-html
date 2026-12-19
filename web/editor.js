@@ -95,6 +95,7 @@ form.addEventListener('submit', async event => {
     const assets = await loadAssets();
     const { html, study, usage } = await summarizeSource(source, {
       doi, apiKey, model, assets, loadSource: loadWebSource, log: report, fetcher,
+      confirmLong: message => confirm(message + '\n\nPokračovat?'),
     });
     if (downloadUrl) URL.revokeObjectURL(downloadUrl);
     downloadUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));

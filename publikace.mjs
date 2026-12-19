@@ -1,4 +1,5 @@
-const MAX_TEXT = 350_000;
+// Asi 400 tisíc tokenů. S přiloženým PDF se to vejde do milionu, který oba nabízené modely zvládnou.
+const MAX_TEXT = 1_200_000;
 export const NO_TEXT = 'Celý text studie se nepodařilo načíst. Použij PDF s textovou vrstvou nebo plný text.';
 
 export function publicUrl(value, base) {
@@ -48,14 +49,17 @@ export function titleMatches(title, source) {
   return key.length >= 12 && source.parts.some(part => squash(part.text).includes(key));
 }
 
+export const textLength = source => source.parts.reduce((size, part) => size + part.text.length, 0);
+
 export function enoughText(source) {
-  return source.parts.reduce((size, part) => size + part.text.length, 0) >= 1000;
+  return textLength(source) >= 1000;
 }
 
 export function validateSource(source) {
   if (!enoughText(source)) throw new Error(NO_TEXT);
-  if (source.parts.reduce((size, part) => size + part.text.length, 0) > MAX_TEXT) {
-    throw new Error('Text je příliš dlouhý pro jeden běh. Použij soubor do 350 000 znaků.');
+  const size = textLength(source);
+  if (size > MAX_TEXT) {
+    throw new Error(`Text má ${size.toLocaleString('cs')} znaků, najednou jich jde zpracovat nejvýš ${MAX_TEXT.toLocaleString('cs')}. Zkus PDF bez příloh nebo jen jednu část.`);
   }
   source.parts = source.parts.map((part, index) => ({ ...part, id: index + 1 }));
   return source;

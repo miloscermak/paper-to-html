@@ -10,7 +10,7 @@ Uživatel vloží PDF, soubor TXT nebo Markdown, plný text či veřejný odkaz.
 
 Výchozí model je [Gemini 4 Neon](https://openrouter.ai/google/gemini-4-neon). V nabídce **DOI a model** je také [GPT‑6.2 Sol](https://openrouter.ai/openai/gpt-6.2-sol). Oba dostávají stejné zadání i nastavení. Zpracování může trvat několik minut a jde zrušit, odeslaný požadavek ale může OpenRouter naúčtovat. Po zpracování se zobrazí použitý model a cena, pokud ji OpenRouter vrátí.
 
-Odkazy a DOI z arXivu web načte sám jako PDF, volně dostupné biomedicínské práce z archivu Europe PMC. Většina vydavatelů ale čtení z cizí stránky nepovoluje. Pak stáhni PDF a vlož ho jako soubor. Skeny potřebují předem doplnit textovou vrstvu. Grafy a tabulky uložené výhradně jako obrázky potřebují textový přepis, pokud z nich má nástroj ověřovat citace a čísla.
+Odkazy a DOI z arXivu web načte sám jako PDF, volně dostupné biomedicínské práce z archivu Europe PMC. Většina vydavatelů ale čtení z cizí stránky nepovoluje. Pak stáhni PDF a vlož ho jako soubor. Text může mít až 1,2 milionu znaků. Nad 350 000 znaků se web před odesláním zeptá, protože zpracování může stát i několik dolarů. Skeny potřebují předem doplnit textovou vrstvu. Grafy a tabulky uložené výhradně jako obrázky potřebují textový přepis, pokud z nich má nástroj ověřovat citace a čísla.
 
 ## Místní náhled
 

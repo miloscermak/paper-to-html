@@ -1,5 +1,5 @@
 import { DEFAULT_MODEL, requestStudy, verifyStudy } from './obsah.mjs';
-import { checkPublication, doiUrl, titleMatches } from './publikace.mjs';
+import { checkPublication, doiUrl, textLength, titleMatches } from './publikace.mjs';
 import { renderPage } from './stranka.mjs';
 
 export function fileName(title) {
@@ -7,10 +7,12 @@ export function fileName(title) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 90).replace(/-+$/, '') || 'studie';
 }
 
-const textLength = source => source.parts.reduce((size, part) => size + part.text.length, 0);
+// Nad touhle délkou už vstup stojí znatelné peníze, uživatel ho proto nejdřív potvrdí.
+const LONG_TEXT = 350_000;
 
 export async function summarizeSource(input, {
   doi, model = DEFAULT_MODEL, apiKey, loadSource, assets, fetcher = fetch, log = () => {},
+  confirmLong = () => true,
 }) {
   log('Načítám plný text studie…');
   let source = await loadSource(input, fetcher);
@@ -51,6 +53,12 @@ export async function summarizeSource(input, {
         status: 'Shrnutí vychází z preprintu. Vydanou verzi se nepodařilo načíst a může se lišit.',
         notices: [...publication.notices, { type: 'published_version', doi: publication.publishedDoi }] };
     }
+  }
+
+  const size = textLength(source);
+  if (size > LONG_TEXT && !confirmLong(`Studie je dlouhá, má ${size.toLocaleString('cs')} znaků. `
+    + 'Zpracování může stát od desítek centů po několik dolarů.')) {
+    throw new Error('Zpracování je zrušené. Modelu se nic neposlalo a nic nestálo.');
   }
 
   log(`Studii čte ${model}. Může to trvat několik minut…`);

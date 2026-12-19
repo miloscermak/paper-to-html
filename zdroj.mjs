@@ -6,7 +6,7 @@ import { fromEuropePmc } from './europepmc.mjs';
 import { doiFrom, doiUrl, enoughText, headerDoi, NO_TEXT, pdfDoi, publicUrl, validateSource } from './publikace.mjs';
 
 const MAX_FILE = 25 * 1024 * 1024;
-const MAX_TEXT = 350_000;
+const MAX_OUTPUT = 5_000_000;
 
 async function run(program, args, input) {
   return new Promise((resolveRun, reject) => {
@@ -16,7 +16,7 @@ async function run(program, args, input) {
     let error = '';
     child.stdout.setEncoding('utf8').on('data', chunk => {
       output += chunk;
-      if (output.length > MAX_TEXT * 12) child.kill('SIGKILL');
+      if (output.length > MAX_OUTPUT) child.kill('SIGKILL');
     });
     child.stderr.setEncoding('utf8').on('data', chunk => { error = (error + chunk).slice(-4000); });
     child.stdin.on('error', () => {});
